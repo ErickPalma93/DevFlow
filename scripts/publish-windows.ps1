@@ -45,7 +45,7 @@ $copiasBanco = Join-Path $pastaDevFlow 'backups-banco'
 # 0. Pré-requisitos
 # ---------------------------------------------------------------------------
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
-    throw 'O .NET SDK não foi encontrado. Instale o .NET SDK e rode: dotnet workload install maui-windows'
+    throw 'O .NET SDK não foi encontrado. Instale o .NET SDK e rode: dotnet workload install maui-windows --source https://api.nuget.org/v3/index.json'
 }
 
 # Versão do .NET definida em Directory.Build.props (ex.: net10.0).
@@ -118,7 +118,7 @@ if (Test-Path $temporaria) { Remove-Item $temporaria -Recurse -Force }
     -o $temporaria
 
 if ($LASTEXITCODE -ne 0) {
-    throw 'A publicação falhou. A instalação atual não foi alterada. Confira se o workload MAUI está instalado: dotnet workload install maui-windows'
+    throw 'A publicação falhou. A instalação atual não foi alterada. Confira se o workload MAUI está instalado (PowerShell como administrador): dotnet workload install maui-windows --source https://api.nuget.org/v3/index.json'
 }
 
 # ---------------------------------------------------------------------------

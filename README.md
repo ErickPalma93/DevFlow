@@ -38,6 +38,16 @@ App desktop em **.NET MAUI Blazor Hybrid**, com **SQLite local**, um único usu�
 
   Com o Visual Studio 2026, marque a carga de trabalho **“Desenvolvimento para .NET Multi-platform App UI”**.
 
+> **Erro `NU1301` / `401 (Unauthorized)` citando um feed da empresa (ex.: `*.pkgs.visualstudio.com`)?**
+> A máquina tem um feed NuGet privado configurado. O repositório já traz um `nuget.config` que usa
+> só o nuget.org, então o build e o `publish-windows.ps1` funcionam sem login. Para instalar o workload,
+> abra o PowerShell **como administrador**, entre na pasta do projeto e indique o nuget.org:
+>
+> ```powershell
+> cd C:\Projetos\DevFlow
+> dotnet workload install maui-windows --source https://api.nuget.org/v3/index.json
+> ```
+
 > **Usar outra versão do .NET (ex.: .NET 11):** troque `net10.0` em `Directory.Build.props`
 > e as versões dos pacotes em `Directory.Packages.props` (EF Core, Extensions, MAUI e CommunityToolkit.Maui
 > precisam ser da mesma geração do .NET). Nada mais precisa mudar.
