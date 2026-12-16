@@ -19,6 +19,8 @@
     <PackageVersion Include="Microsoft.Maui.Controls" Version="$(MauiPackageVersion)" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiPackageVersion)" />
     <PackageVersion Include="CommunityToolkit.Maui" Version="16.0.0" />
+    <!-- Dependência indireta do WebView: a 10.0.0 tem vulnerabilidade conhecida (GHSA-rqwp-67g9-2w53). -->
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="$(ExtensionsVersion)" />
     <!-- Testes -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />

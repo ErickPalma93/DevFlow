@@ -1,0 +1,11 @@
+{
+  "solution": {
+    "path": "DevFlow.sln",
+    "projects": [
+      "src\\DevFlow.Domain\\DevFlow.Domain.csproj",
+      "src\\DevFlow.Application\\DevFlow.Application.csproj",
+      "src\\DevFlow.Infrastructure\\DevFlow.Infrastructure.csproj",
+      "tests\\DevFlow.Tests\\DevFlow.Tests.csproj"
+    ]
+  }
+}
