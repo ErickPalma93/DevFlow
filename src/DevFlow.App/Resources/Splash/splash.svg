@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Splash: "DF" em laranja (o fundo preto vem de Color no .csproj) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="456" height="456" viewBox="0 0 456 456">
+  <path fill="#F97316" fill-rule="evenodd" d="M74 128h80a100 100 0 0 1 0 200h-80zM118 172v112h36a56 56 0 0 0 0-112z"/>
+  <path fill="#F97316" d="M278 128h104v44h-60v36h52v44h-52v76h-44z"/>
+</svg>

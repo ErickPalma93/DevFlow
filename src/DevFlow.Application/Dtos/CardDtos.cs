@@ -96,7 +96,7 @@ public sealed record HistoricoDto(Etapa Etapa, Etapa? EtapaAnterior, DateTime En
 {
     public string Descricao => EtapaAnterior is { } de
         ? $"{de.Nome()} → {Etapa.Nome()}"
-        : $"Criado em {Etapa.Nome()}";
+        : $"Criado na etapa {Etapa.Nome()}";
 }
 
 /// <summary>Tudo que o painel do card mostra.</summary>

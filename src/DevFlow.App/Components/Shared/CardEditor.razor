@@ -1,0 +1,321 @@
+@inject ICardService CardService
+@inject ICatalogoService Catalogo
+@inject IPlataformaService Plataforma
+@inject AvisoService Aviso
+
+@* Painel do card. Esc fecha, Ctrl+Enter salva. *@
+<div class="modal-fundo" @onkeydown="TeclaAsync">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="editor-titulo">
+        <header class="modal-topo">
+            <h2 id="editor-titulo" class="modal-titulo">@(CardId is null ? "Novo card" : "Editar card")</h2>
+            <button class="botao-icone" aria-label="Fechar (Esc)" title="Fechar (Esc)" @onclick="() => AoFechar.InvokeAsync(false)">
+                <Icone Nome="fechar" />
+            </button>
+        </header>
+
+        @if (_form is null)
+        {
+            <div class="modal-corpo"><p class="vazio">Carregando…</p></div>
+        }
+        else
+        {
+            <div class="modal-corpo">
+                <div class="campo-grupo">
+                    <label class="rotulo" for="f-titulo">Título <span class="obrigatorio" aria-hidden="true">*</span></label>
+                    <input id="f-titulo" class="campo campo-titulo @(_erroTitulo ? "campo-erro" : "")" maxlength="300"
+                           placeholder="O que precisa ser feito?" aria-required="true" aria-invalid="@(_erroTitulo ? "true" : "false")"
+                           @ref="_campoTitulo" @bind="_form.Titulo" @bind:event="oninput" />
+                    @if (_erroTitulo)
+                    {
+                        <p class="mensagem-erro" role="alert">Escreva um título para o card.</p>
+                    }
+                </div>
+
+                <div class="linha linha-2">
+                    <div class="campo-grupo">
+                        <label class="rotulo" for="f-etapa">Etapa</label>
+                        <select id="f-etapa" class="campo" @bind="_form.Etapa">
+                            @foreach (var etapa in EtapaExtensions.Todas)
+                            {
+                                <option value="@etapa">@etapa.Nome()</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="campo-grupo">
+                        <label class="rotulo" for="f-tipo">Tipo</label>
+                        <select id="f-tipo" class="campo" @bind="_form.Tipo">
+                            <option value="@TipoCard.NovoDesenvolvimento">@TipoCard.NovoDesenvolvimento.Nome()</option>
+                            <option value="@TipoCard.Correcao">@TipoCard.Correcao.Nome()</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="campo-grupo">
+                    <label class="rotulo" for="f-descricao">Descrição</label>
+                    <textarea id="f-descricao" class="campo" rows="3" placeholder="Detalhes da tarefa" @bind="_form.Descricao"></textarea>
+                </div>
+
+                <div class="campo-grupo">
+                    <label class="rotulo" for="f-observacao">Observação</label>
+                    <textarea id="f-observacao" class="campo" rows="2" placeholder="Anotações, lembretes…" @bind="_form.Observacao"></textarea>
+                </div>
+
+                <div class="linha linha-chamado">
+                    <div class="campo-grupo">
+                        <label class="rotulo" for="f-chamado">Teve chamado?</label>
+                        <select id="f-chamado" class="campo" @bind="TeveChamado">
+                            <option value="nao">Não</option>
+                            <option value="sim">Sim</option>
+                        </select>
+                    </div>
+                    @if (_form.TeveChamado)
+                    {
+                        <div class="campo-grupo">
+                            <label class="rotulo" for="f-numero">Número do chamado</label>
+                            <input id="f-numero" class="campo" maxlength="50" placeholder="Ex.: 47001" @bind="_form.NumeroChamado" />
+                        </div>
+                        <div class="campo-grupo">
+                            <label class="rotulo" for="f-empresa">Empresa</label>
+                            <EmpresaCombo Id="f-empresa" @bind-Valor="_form.EmpresaNome" Opcoes="_empresas" />
+                        </div>
+                    }
+                </div>
+
+                <div class="campo-grupo">
+                    <label class="rotulo" for="f-modulos">Módulos</label>
+                    <ModuloSelect Id="f-modulos" Opcoes="_modulos" @bind-Selecionados="_form.ModuloIds" />
+                </div>
+
+                <div class="campo-grupo">
+                    <label class="rotulo" for="f-pr">Pull Requests</label>
+                    @if (_form.PullRequests.Count > 0)
+                    {
+                        <ul class="lista-prs">
+                            @foreach (var pr in _form.PullRequests)
+                            {
+                                <li class="pr">
+                                    @if (pr.EhUrl)
+                                    {
+                                        <a class="pr-link" href="@pr.Valor" title="Abrir no navegador"
+                                           @onclick="() => AbrirLinkAsync(pr.Valor)" @onclick:preventDefault="true">
+                                            <span>@pr.Texto</span> <Icone Nome="link" Tamanho="14" />
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="pr-texto">@pr.Texto</span>
+                                    }
+                                    <button class="botao-icone botao-icone-pequeno" aria-label="Remover PR @pr.Texto" title="Remover"
+                                            @onclick="() => _form.PullRequests.Remove(pr)">
+                                        <Icone Nome="fechar" Tamanho="16" />
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    <div class="linha-pr">
+                        <input id="f-pr" class="campo" placeholder="URL (https://…) ou número do PR"
+                               @bind="_novoPr" @bind:event="oninput" @onkeydown="TeclaPr" />
+                        <input class="campo campo-rotulo-pr" placeholder="Rótulo (opcional)" aria-label="Rótulo do PR"
+                               @bind="_novoPrRotulo" @bind:event="oninput" @onkeydown="TeclaPr" />
+                        <button class="botao botao-secundario" @onclick="AdicionarPr" disabled="@string.IsNullOrWhiteSpace(_novoPr)">Adicionar</button>
+                    </div>
+                </div>
+
+                @if (_detalhe is not null)
+                {
+                    <section class="secao-tempo" aria-labelledby="tempo-titulo">
+                        <h3 id="tempo-titulo" class="secao-titulo">Tempo em cada etapa</h3>
+                        <div class="tempos">
+                            @foreach (var tempo in _detalhe.Tempos)
+                            {
+                                <div class="tempo">
+                                    <span class="tempo-nome">@tempo.Nome</span>
+                                    <strong class="tempo-valor">@tempo.Texto</strong>
+                                </div>
+                            }
+                            <div class="tempo tempo-total">
+                                <span class="tempo-nome">Total</span>
+                                <strong class="tempo-valor">@_detalhe.TempoTotal</strong>
+                            </div>
+                        </div>
+
+                        <h3 class="secao-titulo">Histórico</h3>
+                        <ol class="historico">
+                            @foreach (var h in _detalhe.Historico)
+                            {
+                                <li>
+                                    <time class="historico-data">@Datas.FormatarDataHora(h.EntrouEmLocal)</time>
+                                    <span>@h.Descricao</span>
+                                </li>
+                            }
+                        </ol>
+                    </section>
+                }
+            </div>
+
+            <footer class="modal-rodape">
+                @if (CardId is not null)
+                {
+                    <button class="botao botao-perigo" @onclick="() => _confirmarExclusao = true">Excluir</button>
+                }
+                <span class="espaco"></span>
+                <button class="botao botao-secundario" @onclick="() => AoFechar.InvokeAsync(false)">Cancelar</button>
+                <button class="botao botao-primario" @onclick="SalvarAsync" disabled="@_salvando" title="Salvar (Ctrl+Enter)">Salvar</button>
+            </footer>
+        }
+    </div>
+
+    @if (_confirmarExclusao)
+    {
+        <ConfirmDialog Titulo="Excluir este card?"
+                       Mensagem="Ele some do quadro, dos relatórios e das análises."
+                       TextoConfirmar="Sim, excluir" TextoCancelar="Não"
+                       AoConfirmar="ExcluirAsync" AoCancelar="() => _confirmarExclusao = false" />
+    }
+</div>
+
+@code {
+    private CardFormDto? _form;
+    private CardDetalheDto? _detalhe;
+    private IReadOnlyList<ModuloDto> _modulos = [];
+    private IReadOnlyList<string> _empresas = [];
+    private ElementReference _campoTitulo;
+    private string? _novoPr;
+    private string? _novoPrRotulo;
+    private bool _erroTitulo;
+    private bool _salvando;
+    private bool _confirmarExclusao;
+    private bool _focado;
+
+    /// <summary>Null = card novo.</summary>
+    [Parameter] public Guid? CardId { get; set; }
+
+    /// <summary>true quando algo foi salvo/excluído (o quadro precisa recarregar).</summary>
+    [Parameter] public EventCallback<bool> AoFechar { get; set; }
+
+    private string TeveChamado
+    {
+        get => _form?.TeveChamado == true ? "sim" : "nao";
+        set { if (_form is not null) _form.TeveChamado = value == "sim"; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _modulos = await Catalogo.ListarModulosAsync();
+            _empresas = (await Catalogo.ListarEmpresasAsync()).Select(e => e.Nome).ToList();
+
+            if (CardId is { } id)
+            {
+                _detalhe = await CardService.ObterAsync(id);
+                if (_detalhe is null)
+                {
+                    Aviso.Falha("Este card não existe mais.");
+                    await AoFechar.InvokeAsync(true);
+                    return;
+                }
+                _form = _detalhe.Form;
+            }
+            else
+            {
+                _form = new CardFormDto();
+            }
+        }
+        catch (Exception ex)
+        {
+            Aviso.Falha("Não foi possível abrir o card: " + ex.Message);
+            await AoFechar.InvokeAsync(false);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool primeiraVez)
+    {
+        if (_form is not null && !_focado)
+        {
+            _focado = true;
+            await _campoTitulo.FocusAsync();
+        }
+    }
+
+    private async Task TeclaAsync(KeyboardEventArgs e)
+    {
+        if (_confirmarExclusao)
+            return;
+        if (e.Key == "Escape")
+            await AoFechar.InvokeAsync(false);
+        else if (e.Key == "Enter" && e.CtrlKey)
+            await SalvarAsync();
+    }
+
+    private void TeclaPr(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.CtrlKey)
+            AdicionarPr();
+    }
+
+    private void AdicionarPr()
+    {
+        if (_form is null || string.IsNullOrWhiteSpace(_novoPr))
+            return;
+        _form.PullRequests.Add(new PullRequestFormDto { Valor = _novoPr.Trim(), Rotulo = _novoPrRotulo?.Trim() });
+        _novoPr = null;
+        _novoPrRotulo = null;
+    }
+
+    private async Task AbrirLinkAsync(string url)
+    {
+        try { await Plataforma.AbrirLinkAsync(url); }
+        catch (Exception ex) { Aviso.Falha("Não foi possível abrir o link: " + ex.Message); }
+    }
+
+    private async Task SalvarAsync()
+    {
+        if (_form is null || _salvando)
+            return;
+
+        _erroTitulo = string.IsNullOrWhiteSpace(_form.Titulo);
+        if (_erroTitulo)
+        {
+            await _campoTitulo.FocusAsync();
+            return;
+        }
+
+        // Um PR digitado e não adicionado não deve se perder.
+        AdicionarPr();
+
+        _salvando = true;
+        try
+        {
+            await CardService.SalvarAsync(_form);
+            Aviso.Sucesso(CardId is null ? "Card criado." : "Card salvo.");
+            await AoFechar.InvokeAsync(true);
+        }
+        catch (Exception ex)
+        {
+            Aviso.Falha("Não foi possível salvar: " + ex.Message);
+        }
+        finally
+        {
+            _salvando = false;
+        }
+    }
+
+    private async Task ExcluirAsync()
+    {
+        if (CardId is not { } id)
+            return;
+        try
+        {
+            await CardService.ExcluirAsync(id);
+            Aviso.Sucesso("Card excluído.");
+            await AoFechar.InvokeAsync(true);
+        }
+        catch (Exception ex)
+        {
+            _confirmarExclusao = false;
+            Aviso.Falha("Não foi possível excluir: " + ex.Message);
+        }
+    }
+}

@@ -1,0 +1,71 @@
+@* Ícones simples de linha, desenhados aqui mesmo (nada de CDN). *@
+<svg class="icone" width="@Tamanho" height="@Tamanho" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    @switch (Nome)
+    {
+        case "espera":
+            <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+            break;
+        case "desenvolvimento":
+            <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />
+            break;
+        case "homologacao":
+            <circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" />
+            break;
+        case "finalizados":
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+            break;
+        case "busca":
+            <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
+            break;
+        case "relogio":
+            <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+            break;
+        case "alerta":
+            <path d="M12 3l10 18H2z" /><path d="M12 10v4M12 17.5v.01" />
+            break;
+        case "esquerda":
+            <path d="M15 6l-6 6 6 6" />
+            break;
+        case "direita":
+            <path d="M9 6l6 6-6 6" />
+            break;
+        case "fechar":
+            <path d="M6 6l12 12M18 6L6 18" />
+            break;
+        case "mais":
+            <path d="M12 5v14M5 12h14" />
+            break;
+        case "link":
+            <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+            break;
+        case "pasta":
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            break;
+        case "baixar":
+            <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+            break;
+        case "subir":
+            <path d="M12 20V9M7 14l5-5 5 5M5 4h14" />
+            break;
+        case "copiar":
+            <rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a1 1 0 0 1 1-1h10" />
+            break;
+        case "seta-baixo":
+            <path d="M6 9l6 6 6-6" />
+            break;
+    }
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public string Nome { get; set; } = "";
+    [Parameter] public int Tamanho { get; set; } = 20;
+
+    public static string DaEtapa(Etapa etapa) => etapa switch
+    {
+        Etapa.EmEspera => "espera",
+        Etapa.EmDesenvolvimento => "desenvolvimento",
+        Etapa.EmHomologacao => "homologacao",
+        _ => "finalizados",
+    };
+}

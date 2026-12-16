@@ -1,0 +1,22 @@
+@implements IDisposable
+@inject AvisoService Aviso
+
+<div class="avisos" role="status" aria-live="polite">
+    @if (Aviso.Texto is { } texto)
+    {
+        <div class="aviso @(Aviso.Erro ? "aviso-erro" : "")">
+            <span>@texto</span>
+            <button class="botao-icone botao-icone-claro" aria-label="Fechar aviso" @onclick="Aviso.Fechar">
+                <Icone Nome="fechar" Tamanho="16" />
+            </button>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Aviso.Mudou += Atualizar;
+
+    private void Atualizar() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Aviso.Mudou -= Atualizar;
+}

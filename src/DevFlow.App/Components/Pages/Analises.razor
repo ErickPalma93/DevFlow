@@ -1,0 +1,73 @@
+@page "/analises"
+@using System.Globalization
+@inject IAnaliseService AnaliseService
+@inject IClock Clock
+@inject AvisoService Aviso
+
+<div class="pagina">
+    <div class="barra-acoes">
+        <h1 class="titulo-pagina">Análises</h1>
+        <label class="rotulo-inline" for="a-mes">Mês</label>
+        <select id="a-mes" class="campo campo-mes" @bind="Mes" @bind:after="CarregarAsync">
+            @foreach (var mes in _meses)
+            {
+                <option value="@mes.Chave">@mes.Nome</option>
+            }
+        </select>
+    </div>
+
+    @if (_analise is { } a)
+    {
+        <div class="numeros">
+            <div class="numero numero-destaque"><strong>@a.Finalizados</strong><span>Finalizados no mês</span></div>
+            <div class="numero"><strong>@a.ChamadosFinalizados</strong><span>Chamados finalizados</span></div>
+            <div class="numero"><strong>@a.NovosDesenvolvimentos</strong><span>Novos desenvolvimentos</span></div>
+            <div class="numero"><strong>@a.Correcoes</strong><span>Correções</span></div>
+            <div class="numero"><strong>@a.CriadosNoMes</strong><span>Cards criados no mês</span></div>
+            <div class="numero"><strong>@Media(a.MediaDiasInicioAoFim)</strong><span>Média de dias do início ao fim</span></div>
+        </div>
+        <p class="nota">Novos desenvolvimentos e correções contam os cards finalizados no mês.</p>
+
+        <div class="graficos">
+            <section class="painel" aria-labelledby="g-modulo">
+                <h2 id="g-modulo" class="painel-titulo">Finalizados por módulo</h2>
+                <Barras Itens="a.FinalizadosPorModulo" Vazio="Nenhum card finalizado neste mês." />
+            </section>
+            <section class="painel" aria-labelledby="g-empresa">
+                <h2 id="g-empresa" class="painel-titulo">Chamados finalizados por empresa</h2>
+                <Barras Itens="a.ChamadosPorEmpresa" Vazio="Nenhum chamado finalizado neste mês." />
+            </section>
+            <section class="painel" aria-labelledby="g-etapa">
+                <h2 id="g-etapa" class="painel-titulo">Cards em cada etapa agora</h2>
+                <Barras Itens="a.CardsPorEtapa" Vazio="Nenhum card ainda." />
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<MesDto> _meses = [];
+    private AnaliseMesDto? _analise;
+
+    private string Mes { get; set; } = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var hoje = Clock.HojeLocal();
+        Mes = new MesDto(hoje.Year, hoje.Month).Chave;
+        try { _meses = await AnaliseService.ListarMesesAsync(); }
+        catch (Exception ex) { Aviso.Falha("Não foi possível carregar os meses: " + ex.Message); }
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        if (MesDto.DaChave(Mes) is not { } mes)
+            return;
+        try { _analise = await AnaliseService.ObterAsync(mes.Ano, mes.Mes); }
+        catch (Exception ex) { Aviso.Falha("Não foi possível calcular as análises: " + ex.Message); }
+    }
+
+    private static string Media(double? media) =>
+        media is null ? "—" : media.Value.ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',');
+}

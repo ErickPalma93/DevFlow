@@ -1,0 +1,84 @@
+@* Um card no quadro. Clique ou Enter abre; arraste ou use as setas para mudar de etapa. *@
+<article id="card-@Card.Id"
+         class="card @(Card.Parado ? "card-parado" : "") @(Card.Etapa == Etapa.Finalizados ? "card-finalizado" : "") @(Arrastando ? "card-arrastando" : "")"
+         tabindex="0" role="button" draggable="true"
+         aria-label="@DescricaoAcessivel"
+         @onclick="() => AoAbrir.InvokeAsync(Card.Id)"
+         @onkeydown="TeclaAsync"
+         @ondragstart="() => AoArrastar.InvokeAsync(Card.Id)"
+         @ondragend="() => AoTerminarArrasto.InvokeAsync()">
+
+    <div class="card-topo">
+        <span class="etiqueta @(Card.Tipo == TipoCard.Correcao ? "etiqueta-correcao" : "etiqueta-novo")">@Card.Tipo.NomeCurto()</span>
+        @if (Card.TextoChamado is { } chamado)
+        {
+            <span class="card-chamado" title="Chamado">@chamado</span>
+        }
+    </div>
+
+    <h3 class="card-titulo">@Card.Titulo</h3>
+
+    @if (Card.Modulos.Count > 0)
+    {
+        <div class="chips">
+            @foreach (var modulo in Card.ModulosVisiveis)
+            {
+                <span class="chip">@modulo</span>
+            }
+            @if (Card.ModulosOcultos > 0)
+            {
+                <span class="chip chip-mais" title="@string.Join(", ", Card.Modulos.Skip(CardResumoDto.MaxModulosVisiveis))">+@Card.ModulosOcultos</span>
+            }
+        </div>
+    }
+
+    <div class="card-rodape">
+        @if (Card.TextoFinalizado is { } finalizado)
+        {
+            <span class="card-dias card-dias-fim"><Icone Nome="finalizados" Tamanho="16" /> @finalizado</span>
+        }
+        else
+        {
+            <span class="card-dias @(Card.Parado ? "dias-alerta" : "")">
+                <Icone Nome="@(Card.Parado ? "alerta" : "relogio")" Tamanho="16" /> @Card.TextoDias
+            </span>
+        }
+
+        <span class="card-setas">
+            @if (Card.Etapa.Anterior() is { } anterior)
+            {
+                <button class="botao-seta" title="Mover para @anterior.Nome()" aria-label="Mover para @anterior.Nome()"
+                        @onclick="() => AoMover.InvokeAsync((Card.Id, anterior))" @onclick:stopPropagation="true"
+                        @onkeydown:stopPropagation="true">
+                    <Icone Nome="esquerda" Tamanho="18" />
+                </button>
+            }
+            @if (Card.Etapa.Proxima() is { } proxima)
+            {
+                <button class="botao-seta" title="Mover para @proxima.Nome()" aria-label="Mover para @proxima.Nome()"
+                        @onclick="() => AoMover.InvokeAsync((Card.Id, proxima))" @onclick:stopPropagation="true"
+                        @onkeydown:stopPropagation="true">
+                    <Icone Nome="direita" Tamanho="18" />
+                </button>
+            }
+        </span>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public CardResumoDto Card { get; set; } = null!;
+    [Parameter] public bool Arrastando { get; set; }
+    [Parameter] public EventCallback<Guid> AoAbrir { get; set; }
+    [Parameter] public EventCallback<(Guid Id, Etapa Etapa)> AoMover { get; set; }
+    [Parameter] public EventCallback<Guid> AoArrastar { get; set; }
+    [Parameter] public EventCallback AoTerminarArrasto { get; set; }
+
+    private string DescricaoAcessivel =>
+        $"{Card.Tipo.NomeCurto()}: {Card.Titulo}. {Card.TextoFinalizado ?? Card.TextoDias}. Enter para abrir.";
+
+    private async Task TeclaAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await AoAbrir.InvokeAsync(Card.Id);
+    }
+}

@@ -1,0 +1,107 @@
+@using DevFlow.Application.Calculos
+@* Dropdown com busca: escolha uma empresa da lista ou digite uma nova. *@
+<div class="combo">
+    <input id="@Id" class="campo" role="combobox" autocomplete="off"
+           aria-expanded="@(Aberto ? "true" : "false")" aria-controls="@($"{Id}-lista")" aria-autocomplete="list"
+           placeholder="Escolha ou digite uma empresa nova"
+           @bind="_texto" @bind:event="oninput" @bind:after="DigitouAsync"
+           @onfocus="() => _aberto = true" @onblur="() => _aberto = false"
+           @onkeydown="TeclaAsync" @onkeydown:stopPropagation="Aberto" />
+    <span class="combo-seta" aria-hidden="true"><Icone Nome="seta-baixo" Tamanho="16" /></span>
+
+    @if (Aberto)
+    {
+        <ul id="@($"{Id}-lista")" class="combo-lista" role="listbox">
+            @for (var i = 0; i < Itens.Count; i++)
+            {
+                var item = Itens[i];
+                var indice = i;
+                <li role="option" aria-selected="@(indice == _indice ? "true" : "false")"
+                    class="combo-opcao @(indice == _indice ? "combo-opcao-ativa" : "") @(item.Nova ? "combo-opcao-nova" : "")"
+                    @onmousedown="() => EscolherAsync(item.Nome)" @onmousedown:preventDefault="true">
+                    @if (item.Nova)
+                    {
+                        <Icone Nome="mais" Tamanho="16" /> <span>Usar nova empresa “@item.Nome”</span>
+                    }
+                    else
+                    {
+                        @item.Nome
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    private bool _aberto;
+    private int _indice = -1;
+    private string? _texto;
+
+    [Parameter] public string Id { get; set; } = "empresa";
+    [Parameter] public string? Valor { get; set; }
+    [Parameter] public EventCallback<string?> ValorChanged { get; set; }
+    [Parameter] public IReadOnlyList<string> Opcoes { get; set; } = [];
+
+    private sealed record Item(string Nome, bool Nova);
+
+    private bool Aberto => _aberto && Itens.Count > 0;
+
+    private List<Item> Itens
+    {
+        get
+        {
+            var texto = _texto?.Trim() ?? "";
+            var termo = CardBusca.Normalizar(texto);
+            var lista = Opcoes
+                .Where(o => termo.Length == 0 || CardBusca.Normalizar(o).Contains(termo))
+                .Take(8)
+                .Select(o => new Item(o, false))
+                .ToList();
+            var existe = Opcoes.Any(o => string.Equals(o.Trim(), texto, StringComparison.CurrentCultureIgnoreCase));
+            if (texto.Length > 0 && !existe)
+                lista.Add(new Item(texto, true));
+            return lista;
+        }
+    }
+
+    protected override void OnParametersSet() => _texto = Valor;
+
+    private async Task DigitouAsync()
+    {
+        _aberto = true;
+        _indice = -1;
+        await ValorChanged.InvokeAsync(_texto);
+    }
+
+    private async Task EscolherAsync(string nome)
+    {
+        _texto = nome;
+        _aberto = false;
+        _indice = -1;
+        await ValorChanged.InvokeAsync(nome);
+    }
+
+    private async Task TeclaAsync(KeyboardEventArgs e)
+    {
+        var itens = Itens;
+        switch (e.Key)
+        {
+            case "ArrowDown":
+                _aberto = true;
+                _indice = Math.Min(_indice + 1, itens.Count - 1);
+                break;
+            case "ArrowUp":
+                _indice = Math.Max(_indice - 1, -1);
+                break;
+            case "Enter" when Aberto && _indice >= 0 && _indice < itens.Count:
+                await EscolherAsync(itens[_indice].Nome);
+                break;
+            case "Enter":
+            case "Escape":
+            case "Tab":
+                _aberto = false;
+                break;
+        }
+    }
+}

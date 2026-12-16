@@ -1,0 +1,10 @@
+@* Quadrado preto com "DF" em laranja (mesmo desenho do ícone do app). *@
+<svg class="logo" width="@Tamanho" height="@Tamanho" viewBox="0 0 456 456" aria-hidden="true" focusable="false">
+    <rect width="456" height="456" rx="96" fill="#111111" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="12" />
+    <path fill="#F97316" fill-rule="evenodd" d="M74 128h80a100 100 0 0 1 0 200h-80zM118 172v112h36a56 56 0 0 0 0-112z" />
+    <path fill="#F97316" d="M278 128h104v44h-60v36h52v44h-52v76h-44z" />
+</svg>
+
+@code {
+    [Parameter] public int Tamanho { get; set; } = 32;
+}

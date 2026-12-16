@@ -1,0 +1,38 @@
+@* Confirmação dentro do próprio app (sem janelas do sistema). Esc = não. *@
+<div class="modal-fundo modal-fundo-confirmar" @onkeydown="TeclaAsync" @onkeydown:stopPropagation="true">
+    <div class="modal modal-pequeno" role="alertdialog" aria-modal="true" aria-labelledby="confirmar-titulo" aria-describedby="confirmar-texto">
+        <div class="modal-corpo">
+            <h2 id="confirmar-titulo" class="confirmar-titulo">@Titulo</h2>
+            <p id="confirmar-texto" class="confirmar-texto">@Mensagem</p>
+        </div>
+        <div class="modal-rodape">
+            <span class="espaco"></span>
+            <button class="botao botao-secundario" @ref="_botaoNao" @onclick="AoCancelar">@TextoCancelar</button>
+            <button class="botao botao-primario" @onclick="AoConfirmar">@TextoConfirmar</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private ElementReference _botaoNao;
+
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+    [Parameter] public string? Mensagem { get; set; }
+    [Parameter] public string TextoConfirmar { get; set; } = "Sim";
+    [Parameter] public string TextoCancelar { get; set; } = "Não";
+    [Parameter] public EventCallback AoConfirmar { get; set; }
+    [Parameter] public EventCallback AoCancelar { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool primeiraVez)
+    {
+        // O foco começa no "Não": apertar Enter sem querer não apaga nada.
+        if (primeiraVez)
+            await _botaoNao.FocusAsync();
+    }
+
+    private async Task TeclaAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+            await AoCancelar.InvokeAsync();
+    }
+}

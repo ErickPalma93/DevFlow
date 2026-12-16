@@ -1,0 +1,105 @@
+@page "/sobre"
+@inject IPlataformaService Plataforma
+@inject IBackupService Backup
+@inject ICurrentUserService Usuario
+@inject IClock Clock
+@inject AvisoService Aviso
+
+<div class="pagina pagina-estreita">
+    <div class="barra-acoes">
+        <h1 class="titulo-pagina">Sobre e backup</h1>
+    </div>
+
+    <section class="painel" aria-labelledby="s-dados">
+        <h2 id="s-dados" class="painel-titulo">Onde ficam seus dados</h2>
+        <p>Tudo fica só neste computador, no arquivo:</p>
+        <code class="caminho">@Plataforma.CaminhoBanco</code>
+        <div class="acoes">
+            <button class="botao botao-secundario" @onclick="AbrirPastaAsync">
+                <Icone Nome="pasta" Tamanho="18" /> Abrir pasta dos dados
+            </button>
+        </div>
+    </section>
+
+    <section class="painel" aria-labelledby="s-backup">
+        <h2 id="s-backup" class="painel-titulo">Backup</h2>
+        <p>Exporte um arquivo <strong>.json</strong> com todos os cards e guarde onde quiser.
+           Para voltar, importe o arquivo: ele <strong>substitui</strong> os dados atuais.</p>
+        <div class="acoes">
+            <button class="botao botao-primario" @onclick="ExportarAsync" disabled="@_ocupado">
+                <Icone Nome="baixar" Tamanho="18" /> Exportar backup (.json)
+            </button>
+            <button class="botao botao-secundario" @onclick="EscolherArquivoAsync" disabled="@_ocupado">
+                <Icone Nome="subir" Tamanho="18" /> Importar backup (.json)
+            </button>
+        </div>
+    </section>
+
+    <section class="painel" aria-labelledby="s-sobre">
+        <h2 id="s-sobre" class="painel-titulo">Sobre</h2>
+        <dl class="sobre">
+            <dt>Versão</dt><dd>DevFlow @Plataforma.Versao</dd>
+            <dt>Usuário</dt><dd>@Usuario.UserName (@(Usuario.IsAdmin ? "Admin" : "Membro"))</dd>
+            <dt>Banco</dt><dd>SQLite local, funciona sem internet</dd>
+        </dl>
+    </section>
+</div>
+
+@if (_jsonParaImportar is not null)
+{
+    <ConfirmDialog Titulo="Importar este backup?"
+                   Mensagem="Todos os dados atuais serão trocados pelos do arquivo. Antes disso, o DevFlow guarda uma cópia dos dados atuais na pasta “backups”."
+                   TextoConfirmar="Sim, importar" TextoCancelar="Não"
+                   AoConfirmar="ImportarAsync" AoCancelar="() => _jsonParaImportar = null" />
+}
+
+@code {
+    private bool _ocupado;
+    private string? _jsonParaImportar;
+
+    private string Carimbo => Clock.AgoraLocal().ToString("yyyy-MM-dd-HHmm");
+
+    private async Task AbrirPastaAsync()
+    {
+        try { await Plataforma.AbrirPastaDadosAsync(); }
+        catch (Exception ex) { Aviso.Falha("Não foi possível abrir a pasta: " + ex.Message); }
+    }
+
+    private async Task ExportarAsync()
+    {
+        _ocupado = true;
+        try
+        {
+            var json = await Backup.ExportarJsonAsync();
+            var caminho = await Plataforma.SalvarArquivoAsync($"devflow-backup-{Carimbo}.json", json);
+            if (caminho is not null)
+                Aviso.Sucesso($"Backup salvo em {caminho}");
+        }
+        catch (Exception ex) { Aviso.Falha("Não foi possível exportar: " + ex.Message); }
+        finally { _ocupado = false; }
+    }
+
+    private async Task EscolherArquivoAsync()
+    {
+        try { _jsonParaImportar = await Plataforma.LerArquivoJsonAsync(); }
+        catch (Exception ex) { Aviso.Falha("Não foi possível ler o arquivo: " + ex.Message); }
+    }
+
+    private async Task ImportarAsync()
+    {
+        var json = _jsonParaImportar;
+        _jsonParaImportar = null;
+        if (json is null) return;
+
+        _ocupado = true;
+        try
+        {
+            // Cópia de segurança automática dos dados atuais.
+            await Plataforma.SalvarCopiaDeSegurancaAsync($"antes-de-importar-{Carimbo}.json", await Backup.ExportarJsonAsync());
+            var r = await Backup.ImportarJsonAsync(json);
+            Aviso.Sucesso($"Backup importado: {r.Cards} cards, {r.Empresas} empresas.");
+        }
+        catch (Exception ex) { Aviso.Falha(ex.Message); }
+        finally { _ocupado = false; }
+    }
+}

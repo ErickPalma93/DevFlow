@@ -1,0 +1,161 @@
+@page "/"
+@inject ICardService CardService
+@inject IClock Clock
+@inject AvisoService Aviso
+@inject IJSRuntime JS
+
+<div class="pagina pagina-quadro">
+    <div class="barra-acoes">
+        <h1 class="titulo-pagina">Quadro</h1>
+        <div class="busca">
+            <Icone Nome="busca" Tamanho="18" />
+            <input type="search" class="campo busca-campo" placeholder="Buscar por título, chamado, empresa, módulo ou PR"
+                   aria-label="Buscar cards" @bind="Busca" @bind:event="oninput" @bind:after="CarregarAsync" />
+        </div>
+        <span class="espaco"></span>
+        <button class="botao botao-primario" @onclick="NovoCard">
+            <Icone Nome="mais" Tamanho="18" /> Novo card
+        </button>
+    </div>
+
+    <div class="quadro">
+        @foreach (var coluna in _quadro.Colunas)
+        {
+            <section class="coluna @(_arrastando is not null && _etapaAlvo == coluna.Etapa ? "coluna-alvo" : "")"
+                     aria-labelledby="coluna-@coluna.Etapa"
+                     @ondragenter="() => _etapaAlvo = coluna.Etapa"
+                     @ondragover:preventDefault="true"
+                     @ondrop="() => SoltarAsync(coluna.Etapa)" @ondrop:preventDefault="true">
+                <header class="coluna-topo">
+                    <span class="coluna-icone @(coluna.Etapa == Etapa.Finalizados ? "coluna-icone-fim" : "")"><Icone Nome="@Icone.DaEtapa(coluna.Etapa)" Tamanho="18" /></span>
+                    <h2 id="coluna-@coluna.Etapa" class="coluna-nome">@coluna.Nome</h2>
+                    <span class="contador" aria-label="@coluna.Cards.Count cards">@coluna.Cards.Count</span>
+                </header>
+
+                @if (coluna.Etapa == Etapa.Finalizados)
+                {
+                    <select class="campo campo-mes" aria-label="Mês dos finalizados" @bind="MesFinalizados" @bind:after="CarregarAsync">
+                        @foreach (var mes in _quadro.MesesFinalizados)
+                        {
+                            <option value="@mes.Chave">@mes.Nome</option>
+                        }
+                    </select>
+                }
+
+                <div class="coluna-cards">
+                    @if (coluna.Cards.Count == 0)
+                    {
+                        <p class="coluna-vazia">@(string.IsNullOrWhiteSpace(Busca) ? "Nenhum card aqui" : "Nada encontrado")</p>
+                    }
+                    @foreach (var card in coluna.Cards)
+                    {
+                        <CardItem @key="card.Id" Card="card" Arrastando="_arrastando == card.Id"
+                                  AoAbrir="AbrirAsync" AoMover="MoverAsync"
+                                  AoArrastar="id => _arrastando = id" AoTerminarArrasto="TerminarArrasto" />
+                    }
+                </div>
+            </section>
+        }
+    </div>
+</div>
+
+@if (_editorAberto)
+{
+    <CardEditor CardId="_cardAberto" AoFechar="FecharEditorAsync" />
+}
+
+@code {
+    private QuadroDto _quadro = new([], []);
+    private Guid? _arrastando;
+    private Etapa? _etapaAlvo;
+    private bool _editorAberto;
+    private Guid? _cardAberto;
+
+    private string? Busca { get; set; }
+    private string MesFinalizados { get; set; } = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var hoje = Clock.HojeLocal();
+        MesFinalizados = new MesDto(hoje.Year, hoje.Month).Chave;
+        await CarregarAsync();
+    }
+
+    private async Task CarregarAsync()
+    {
+        try
+        {
+            var mes = MesDto.DaChave(MesFinalizados) ?? new MesDto(Clock.HojeLocal().Year, Clock.HojeLocal().Month);
+            _quadro = await CardService.ObterQuadroAsync(Busca, mes.Ano, mes.Mes);
+        }
+        catch (Exception ex)
+        {
+            Aviso.Falha("Não foi possível carregar o quadro: " + ex.Message);
+        }
+    }
+
+    private async Task MoverAsync((Guid Id, Etapa Etapa) movimento)
+    {
+        try
+        {
+            await CardService.MoverAsync(movimento.Id, movimento.Etapa);
+            await CarregarAsync();
+            Aviso.Sucesso($"Movido para {movimento.Etapa.Nome()}.");
+            await FocarCardAsync(movimento.Id);
+        }
+        catch (Exception ex)
+        {
+            Aviso.Falha("Não foi possível mover o card: " + ex.Message);
+        }
+    }
+
+    private async Task SoltarAsync(Etapa etapa)
+    {
+        var id = _arrastando;
+        TerminarArrasto();
+        if (id is null)
+            return;
+
+        var atual = _quadro.Colunas.SelectMany(c => c.Cards).FirstOrDefault(c => c.Id == id);
+        if (atual is not null && atual.Etapa != etapa)
+            await MoverAsync((id.Value, etapa));
+    }
+
+    private void TerminarArrasto()
+    {
+        _arrastando = null;
+        _etapaAlvo = null;
+    }
+
+    private void NovoCard()
+    {
+        _cardAberto = null;
+        _editorAberto = true;
+    }
+
+    private Task AbrirAsync(Guid id)
+    {
+        _cardAberto = id;
+        _editorAberto = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task FecharEditorAsync(bool mudou)
+    {
+        var id = _cardAberto;
+        _editorAberto = false;
+        _cardAberto = null;
+        if (mudou)
+            await CarregarAsync();
+        if (id is not null)
+            await FocarCardAsync(id.Value);
+    }
+
+    private async Task FocarCardAsync(Guid id)
+    {
+        StateHasChanged();
+        await Task.Yield();
+        try { await JS.InvokeVoidAsync("devflow.focarPorId", $"card-{id}"); }
+        catch (JSException) { /* o card pode ter saído do filtro atual */ }
+    }
+}

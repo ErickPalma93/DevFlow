@@ -1,0 +1,29 @@
+@inherits LayoutComponentBase
+
+<div class="app">
+    <header class="topo">
+        <a class="marca" href="" aria-label="DevFlow: ir para o quadro">
+            <Logo Tamanho="32" />
+            <span class="marca-nome">DevFlow</span>
+        </a>
+        <nav class="menu" aria-label="Menu principal">
+            <NavLink class="menu-item" href="" Match="NavLinkMatch.All">Quadro</NavLink>
+            <NavLink class="menu-item" href="analises">Análises</NavLink>
+            <NavLink class="menu-item" href="relatorio">Relatório</NavLink>
+            <NavLink class="menu-item" href="sobre">Sobre/Backup</NavLink>
+        </nav>
+    </header>
+
+    @if (AppStatus.ErroInicializacao is { } erro)
+    {
+        <div class="faixa-erro" role="alert">
+            Não foi possível abrir o banco de dados: @erro
+        </div>
+    }
+
+    <main class="conteudo">
+        @Body
+    </main>
+
+    <Avisos />
+</div>

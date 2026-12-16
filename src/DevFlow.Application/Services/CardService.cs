@@ -113,8 +113,18 @@ public sealed class CardService(
             pr.Valor = noForm.Valor.Trim();
             pr.Rotulo = Limpar(noForm.Rotulo);
         }
-        foreach (var novo in prsDoForm.Where(p => p.Id is null || card.PullRequests.All(x => x.Id != p.Id)))
-            card.PullRequests.Add(new PullRequest { CardId = card.Id, Valor = novo.Valor.Trim(), Rotulo = Limpar(novo.Rotulo), CreatedAt = agora });
+        // CreatedAt + i milissegundos: os PRs novos mantêm a ordem em que foram adicionados.
+        var novos = prsDoForm.Where(p => p.Id is null || card.PullRequests.All(x => x.Id != p.Id)).ToList();
+        for (var i = 0; i < novos.Count; i++)
+        {
+            card.PullRequests.Add(new PullRequest
+            {
+                CardId = card.Id,
+                Valor = novos[i].Valor.Trim(),
+                Rotulo = Limpar(novos[i].Rotulo),
+                CreatedAt = agora.AddMilliseconds(i),
+            });
+        }
     }
 
     private static string? Limpar(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
