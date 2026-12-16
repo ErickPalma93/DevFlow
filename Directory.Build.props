@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    Versão do .NET usada por todos os projetos.
+    Para trocar (ex.: .NET 11), mude só esta linha e as versões em Directory.Packages.props.
+  -->
+  <PropertyGroup>
+    <DevFlowDotNet>net10.0</DevFlowDotNet>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>
