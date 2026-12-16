@@ -13,6 +13,6 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\DevFlow.Application\DevFlow.Application.csproj" />
+    <ProjectReference Include="..\..\src\DevFlow.Infrastructure\DevFlow.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
