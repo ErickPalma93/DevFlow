@@ -7,12 +7,12 @@ namespace DevFlow.Application.Calculos;
 
 public static class CardMapper
 {
-    public static IReadOnlyList<string> NomesModulos(Card card) =>
-        card.Modulos
-            .Where(m => !m.IsDeleted && m.Modulo is not null)
-            .OrderBy(m => m.Modulo!.Ordem)
-            .ThenBy(m => m.Modulo!.Nome)
-            .Select(m => m.Modulo!.Nome)
+    public static IReadOnlyList<string> NomesProjetos(Card card) =>
+        card.Projetos
+            .Where(m => !m.IsDeleted && m.Projeto is not null)
+            .OrderBy(m => m.Projeto!.Ordem)
+            .ThenBy(m => m.Projeto!.Nome)
+            .Select(m => m.Projeto!.Nome)
             .ToList();
 
     public static IReadOnlyList<PullRequest> PullRequestsAtivos(Card card) =>
@@ -21,12 +21,15 @@ public static class CardMapper
     public static CardResumoDto ParaResumo(Card card, DateTime agoraUtc, TimeZoneInfo fuso) => new(
         card.Id,
         card.Titulo,
+        card.Descricao,
+        card.Observacao,
         card.Tipo,
         card.Etapa,
-        card.TeveChamado,
-        card.NumeroChamado,
-        card.Empresa?.Nome,
-        NomesModulos(card),
+        card.Etapa == Etapa.EmDesenvolvimento && card.Atual,
+        card.Origem,
+        CardTextos.Origem(card),
+        NomesProjetos(card),
+        PullRequestsAtivos(card).Select(p => new PrResumoDto(p.TextoCurto, p.EhUrl ? p.Valor.Trim() : null)).ToList(),
         TempoCalculator.DiasNaEtapaAtual(card, agoraUtc, fuso),
         TempoCalculator.EstaParado(card, agoraUtc, fuso),
         card.FinishedAt is { } f ? Datas.ParaLocal(f, fuso) : null,
@@ -40,10 +43,13 @@ public static class CardMapper
         Observacao = card.Observacao,
         Etapa = card.Etapa,
         Tipo = card.Tipo,
-        TeveChamado = card.TeveChamado,
+        Origem = card.Origem,
         NumeroChamado = card.NumeroChamado,
+        SolicitanteNome = card.SolicitanteNome,
+        SolicitanteEmail = card.SolicitanteEmail,
         EmpresaNome = card.Empresa?.Nome,
-        ModuloIds = card.Modulos.Where(m => !m.IsDeleted).Select(m => m.ModuloId).Distinct().ToList(),
+        Atual = card.Etapa == Etapa.EmDesenvolvimento ? card.Atual : null,
+        ProjetoIds = card.Projetos.Where(m => !m.IsDeleted).Select(m => m.ProjetoId).Distinct().ToList(),
         PullRequests = PullRequestsAtivos(card)
             .Select(p => new PullRequestFormDto { Id = p.Id, Valor = p.Valor, Rotulo = p.Rotulo })
             .ToList(),
@@ -52,7 +58,6 @@ public static class CardMapper
     public static CardDetalheDto ParaDetalhe(Card card, DateTime agoraUtc, TimeZoneInfo fuso)
     {
         var tempos = TempoCalculator.TempoPorEtapa(card, agoraUtc);
-        var historico = card.HistoricoOrdenado();
 
         return new CardDetalheDto(
             ParaForm(card),
@@ -62,10 +67,6 @@ public static class CardMapper
             EtapaExtensions.EmAndamento
                 .Select(e => new TempoEtapaDto(e.NomeCurto(), TempoCalculator.FormatarDuracao(tempos[e])))
                 .ToList(),
-            TempoCalculator.FormatarDuracao(TempoCalculator.TempoTotal(card, agoraUtc)),
-            historico
-                .Select((h, i) => new HistoricoDto(h.Etapa, i == 0 ? null : historico[i - 1].Etapa, Datas.ParaLocal(h.EntrouEm, fuso)))
-                .Reverse()
-                .ToList());
+            TempoCalculator.FormatarDuracao(TempoCalculator.TempoTotal(card, agoraUtc)));
     }
 }

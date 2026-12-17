@@ -10,10 +10,20 @@ public class Card : EntityBase
     public string? Observacao { get; set; }
     public Etapa Etapa { get; set; } = Etapa.EmEspera;
     public TipoCard Tipo { get; set; } = TipoCard.NovoDesenvolvimento;
-    public bool TeveChamado { get; set; }
+
+    /// <summary>De onde veio o pedido: Email (empresa + email), Teams (nome) ou Chamado (número + empresa).</summary>
+    public OrigemCard Origem { get; set; } = OrigemCard.Nenhuma;
     public string? NumeroChamado { get; set; }
+    public string? SolicitanteNome { get; set; }
+    public string? SolicitanteEmail { get; set; }
     public Guid? EmpresaId { get; set; }
     public Empresa? Empresa { get; set; }
+
+    /// <summary>
+    /// Só vale em Em Desenvolvimento: true = é o card em que estou trabalhando agora; false = pausado.
+    /// Quem garante que só existe um "atual" por vez é o CardService.
+    /// </summary>
+    public bool Atual { get; set; }
 
     /// <summary>Dono do card. Os repositórios filtram por este campo.</summary>
     public Guid OwnerUserId { get; set; }
@@ -21,7 +31,7 @@ public class Card : EntityBase
     /// <summary>UTC. Preenchido só enquanto o card está em Finalizados.</summary>
     public DateTime? FinishedAt { get; set; }
 
-    public List<CardModulo> Modulos { get; set; } = [];
+    public List<CardProjeto> Projetos { get; set; } = [];
     public List<PullRequest> PullRequests { get; set; } = [];
     public List<CardHistorico> Historico { get; set; } = [];
 
@@ -48,7 +58,7 @@ public class Card : EntityBase
     }
 
     /// <summary>
-    /// Move o card para outra etapa: grava histórico e cuida do FinishedAt.
+    /// Move o card para outra etapa: grava histórico e cuida do FinishedAt e do Atual.
     /// Retorna false se o card já estava nessa etapa.
     /// </summary>
     public bool MoverPara(Etapa novaEtapa, DateTime agoraUtc)
@@ -57,6 +67,7 @@ public class Card : EntityBase
             return false;
 
         Etapa = novaEtapa;
+        Atual = false; // ao entrar em Desenvolvimento, o CardService decide se vira o atual
         FinishedAt = novaEtapa == Etapa.Finalizados ? agoraUtc : null;
         Historico.Add(new CardHistorico { CardId = Id, Etapa = novaEtapa, EntrouEm = agoraUtc });
         return true;

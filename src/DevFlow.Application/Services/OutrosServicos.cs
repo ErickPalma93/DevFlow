@@ -7,11 +7,11 @@ namespace DevFlow.Application.Services;
 
 public sealed class CatalogoService(ICatalogoRepository catalogo) : ICatalogoService
 {
-    public async Task<IReadOnlyList<ModuloDto>> ListarModulosAsync(CancellationToken ct = default) =>
-        (await catalogo.ListarModulosAsync(ct))
+    public async Task<IReadOnlyList<ProjetoDto>> ListarProjetosAsync(CancellationToken ct = default) =>
+        (await catalogo.ListarProjetosAsync(ct))
             .Where(m => m.IsActive)
             .OrderBy(m => m.Ordem).ThenBy(m => m.Nome)
-            .Select(m => new ModuloDto(m.Id, m.Nome))
+            .Select(m => new ProjetoDto(m.Id, m.Nome))
             .ToList();
 
     public async Task<IReadOnlyList<EmpresaDto>> ListarEmpresasAsync(CancellationToken ct = default) =>
@@ -35,6 +35,12 @@ public sealed class AnaliseService(ICardRepository cards, IClock clock) : IAnali
 
 public sealed class RelatorioService(ICardRepository cards, IClock clock) : IRelatorioService
 {
-    public async Task<RelatorioDto> GerarAsync(TipoPeriodo tipo, DateOnly referencia, CancellationToken ct = default) =>
-        RelatorioBuilder.Gerar(await cards.ListarAsync(ct), Periodo.De(tipo, referencia), clock.UtcNow, clock.Fuso);
+    public async Task<RelatorioDto> GerarAsync(int ano, int mes, CancellationToken ct = default) =>
+        RelatorioBuilder.Gerar(await cards.ListarAsync(ct), ano, mes, clock.UtcNow, clock.Fuso);
+
+    public async Task<IReadOnlyList<MesDto>> ListarMesesAsync(CancellationToken ct = default)
+    {
+        var todos = await cards.ListarAsync(ct);
+        return Meses.Listar(clock.HojeLocal(), todos.Select(c => Datas.DiaLocal(c.CreatedAt, clock.Fuso)));
+    }
 }

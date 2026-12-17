@@ -22,6 +22,9 @@ namespace DevFlow.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("Atual")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -52,6 +55,11 @@ namespace DevFlow.Infrastructure.Persistence.Migrations
                     b.Property<string>("Observacao")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("OwnerUserId")
                         .HasColumnType("TEXT");
 
@@ -59,8 +67,13 @@ namespace DevFlow.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("TeveChamado")
-                        .HasColumnType("INTEGER");
+                    b.Property<string>("SolicitanteEmail")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SolicitanteNome")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Tipo")
                         .IsRequired()
@@ -131,7 +144,7 @@ namespace DevFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("CardHistoricos", (string)null);
                 });
 
-            modelBuilder.Entity("DevFlow.Domain.Entities.CardModulo", b =>
+            modelBuilder.Entity("DevFlow.Domain.Entities.CardProjeto", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
@@ -148,7 +161,7 @@ namespace DevFlow.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
 
-                    b.Property<Guid>("ModuloId")
+                    b.Property<Guid>("ProjetoId")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("RowVersion")
@@ -163,11 +176,11 @@ namespace DevFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ModuloId");
+                    b.HasIndex("ProjetoId");
 
-                    b.HasIndex("CardId", "ModuloId");
+                    b.HasIndex("CardId", "ProjetoId");
 
-                    b.ToTable("CardModulos", (string)null);
+                    b.ToTable("CardProjetos", (string)null);
                 });
 
             modelBuilder.Entity("DevFlow.Domain.Entities.Empresa", b =>
@@ -206,7 +219,7 @@ namespace DevFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("Empresas", (string)null);
                 });
 
-            modelBuilder.Entity("DevFlow.Domain.Entities.Modulo", b =>
+            modelBuilder.Entity("DevFlow.Domain.Entities.Projeto", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
@@ -243,7 +256,7 @@ namespace DevFlow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Modulos", (string)null);
+                    b.ToTable("Projetos", (string)null);
                 });
 
             modelBuilder.Entity("DevFlow.Domain.Entities.PullRequest", b =>
@@ -361,21 +374,21 @@ namespace DevFlow.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("DevFlow.Domain.Entities.CardModulo", b =>
+            modelBuilder.Entity("DevFlow.Domain.Entities.CardProjeto", b =>
                 {
                     b.HasOne("DevFlow.Domain.Entities.Card", null)
-                        .WithMany("Modulos")
+                        .WithMany("Projetos")
                         .HasForeignKey("CardId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("DevFlow.Domain.Entities.Modulo", "Modulo")
+                    b.HasOne("DevFlow.Domain.Entities.Projeto", "Projeto")
                         .WithMany()
-                        .HasForeignKey("ModuloId")
+                        .HasForeignKey("ProjetoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Modulo");
+                    b.Navigation("Projeto");
                 });
 
             modelBuilder.Entity("DevFlow.Domain.Entities.PullRequest", b =>
@@ -391,7 +404,7 @@ namespace DevFlow.Infrastructure.Persistence.Migrations
                 {
                     b.Navigation("Historico");
 
-                    b.Navigation("Modulos");
+                    b.Navigation("Projetos");
 
                     b.Navigation("PullRequests");
                 });

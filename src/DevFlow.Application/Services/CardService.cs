@@ -50,55 +50,104 @@ public sealed class CardService(
             throw new ArgumentException("O título é obrigatório.");
 
         Guid? empresaId = null;
-        if (form.TeveChamado && !string.IsNullOrWhiteSpace(form.EmpresaNome))
+        if (form.Origem.UsaEmpresa() && !string.IsNullOrWhiteSpace(form.EmpresaNome))
             empresaId = (await catalogo.ObterOuCriarEmpresaAsync(form.EmpresaNome, ct)).Id;
 
         var agora = clock.UtcNow;
+        var haOutroAtual = await HaOutroAtualAsync(form.Id, ct);
+        var ficaAtual = form.Etapa == Etapa.EmDesenvolvimento && (form.Atual ?? !haOutroAtual);
 
+        Guid id;
         if (form.Id is null)
         {
             var novo = Card.Criar(form.Titulo, form.Tipo, form.Etapa, usuario.UserId, agora);
-            Aplicar(novo, form, empresaId, agora);
+            Aplicar(novo, form, empresaId, ficaAtual, agora);
             await cards.AdicionarAsync(novo, ct);
-            return novo.Id;
+            id = novo.Id;
+        }
+        else
+        {
+            var achou = await cards.AlterarAsync(form.Id.Value, card => Aplicar(card, form, empresaId, ficaAtual, agora), ct);
+            if (!achou)
+                throw new InvalidOperationException("Card não encontrado. Ele pode ter sido excluído.");
+            id = form.Id.Value;
         }
 
-        var achou = await cards.AlterarAsync(form.Id.Value, card => Aplicar(card, form, empresaId, agora), ct);
-        if (!achou)
-            throw new InvalidOperationException("Card não encontrado. Ele pode ter sido excluído.");
-        return form.Id.Value;
+        if (ficaAtual)
+            await PausarOutrosAsync(id, ct);
+        return id;
     }
 
     public async Task MoverAsync(Guid id, Etapa novaEtapa, CancellationToken ct = default)
     {
         var agora = clock.UtcNow;
-        await cards.AlterarAsync(id, card => card.MoverPara(novaEtapa, agora), ct);
+        var haOutroAtual = await HaOutroAtualAsync(id, ct);
+        await cards.AlterarAsync(id, card =>
+        {
+            // Quem chega em Desenvolvimento vira o atual se não houver outro.
+            if (card.MoverPara(novaEtapa, agora) && novaEtapa == Etapa.EmDesenvolvimento)
+                card.Atual = !haOutroAtual;
+        }, ct);
+    }
+
+    public async Task DefinirAtualAsync(Guid id, bool atual, CancellationToken ct = default)
+    {
+        var mudou = false;
+        await cards.AlterarAsync(id, card =>
+        {
+            if (card.Etapa != Etapa.EmDesenvolvimento) return;
+            card.Atual = atual;
+            mudou = true;
+        }, ct);
+
+        if (mudou && atual)
+            await PausarOutrosAsync(id, ct);
     }
 
     public Task ExcluirAsync(Guid id, CancellationToken ct = default) =>
         cards.AlterarAsync(id, card => card.IsDeleted = true, ct);
 
-    /// <summary>Copia o formulário para a entidade (campos, etapa, módulos e PRs).</summary>
-    private static void Aplicar(Card card, CardFormDto form, Guid? empresaId, DateTime agora)
+    /// <summary>Existe outro card (diferente deste) marcado como atual em Desenvolvimento?</summary>
+    private async Task<bool> HaOutroAtualAsync(Guid? id, CancellationToken ct) =>
+        (await cards.ListarAsync(ct)).Any(c => c.Id != id && c.Etapa == Etapa.EmDesenvolvimento && c.Atual);
+
+    /// <summary>Só um card é o atual: os outros ficam pausados.</summary>
+    private async Task PausarOutrosAsync(Guid atualId, CancellationToken ct)
+    {
+        var outros = (await cards.ListarAsync(ct)).Where(c => c.Id != atualId && c.Atual).Select(c => c.Id).ToList();
+        foreach (var outro in outros)
+            await cards.AlterarAsync(outro, c => c.Atual = false, ct);
+    }
+
+    /// <summary>Copia o formulário para a entidade (campos, origem, etapa, projetos e PRs).</summary>
+    private static void Aplicar(Card card, CardFormDto form, Guid? empresaId, bool atual, DateTime agora)
     {
         card.Titulo = form.Titulo.Trim();
         card.Descricao = Limpar(form.Descricao);
         card.Observacao = Limpar(form.Observacao);
         card.Tipo = form.Tipo;
-        card.TeveChamado = form.TeveChamado;
-        card.NumeroChamado = form.TeveChamado ? Limpar(form.NumeroChamado)?.TrimStart('#') : null;
-        card.EmpresaId = form.TeveChamado ? empresaId : null;
-        card.MoverPara(form.Etapa, agora);
 
-        // Módulos: remove (soft delete) os desmarcados e adiciona os novos.
-        var desejados = form.ModuloIds.Distinct().ToHashSet();
-        foreach (var ligacao in card.Modulos.Where(m => !m.IsDeleted))
+        // Origem: guarda só os campos que fazem sentido para ela.
+        card.Origem = form.Origem;
+        card.NumeroChamado = form.Origem == OrigemCard.Chamado ? Limpar(form.NumeroChamado)?.TrimStart('#') : null;
+        card.SolicitanteNome = form.Origem == OrigemCard.Teams ? Limpar(form.SolicitanteNome) : null;
+        card.SolicitanteEmail = form.Origem == OrigemCard.Email ? Limpar(form.SolicitanteEmail) : null;
+        card.EmpresaId = form.Origem.UsaEmpresa() ? empresaId : null;
+        if (card.EmpresaId is null)
+            card.Empresa = null;
+
+        card.MoverPara(form.Etapa, agora);
+        card.Atual = atual;
+
+        // Projetos: remove (soft delete) os desmarcados e adiciona os novos.
+        var desejados = form.ProjetoIds.Distinct().ToHashSet();
+        foreach (var ligacao in card.Projetos.Where(m => !m.IsDeleted))
         {
-            if (!desejados.Remove(ligacao.ModuloId))
+            if (!desejados.Remove(ligacao.ProjetoId))
                 ligacao.IsDeleted = true;
         }
-        foreach (var moduloId in desejados)
-            card.Modulos.Add(new CardModulo { CardId = card.Id, ModuloId = moduloId });
+        foreach (var projetoId in desejados)
+            card.Projetos.Add(new CardProjeto { CardId = card.Id, ProjetoId = projetoId });
 
         // PRs: remove os que saíram, atualiza os que ficaram e adiciona os novos.
         var prsDoForm = form.PullRequests.Where(p => !string.IsNullOrWhiteSpace(p.Valor)).ToList();

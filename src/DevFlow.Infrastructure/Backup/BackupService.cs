@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using DevFlow.Application.Abstractions;
@@ -13,20 +14,24 @@ namespace DevFlow.Infrastructure.Backup;
 public sealed class BackupArquivo
 {
     public string App { get; set; } = "DevFlow";
-    public int Versao { get; set; } = 1;
+    public int Versao { get; set; } = BackupService.VersaoAtual;
     public DateTime ExportadoEm { get; set; }
     public List<User> Users { get; set; } = [];
-    public List<Modulo> Modulos { get; set; } = [];
+    public List<Projeto> Projetos { get; set; } = [];
     public List<Empresa> Empresas { get; set; } = [];
     public List<Card> Cards { get; set; } = [];
-    public List<CardModulo> CardModulos { get; set; } = [];
+    public List<CardProjeto> CardProjetos { get; set; } = [];
     public List<PullRequest> PullRequests { get; set; } = [];
     public List<CardHistorico> Historico { get; set; } = [];
 }
 
 public sealed class BackupService(IDbContextFactory<DevFlowDbContext> factory, IClock clock) : IBackupService
 {
-    public const int VersaoAtual = 1;
+    /// <summary>
+    /// 1 = primeira versão (módulos, "TeveChamado").
+    /// 2 = projetos, origem (Email/Teams/Chamado) e card atual.
+    /// </summary>
+    public const int VersaoAtual = 2;
 
     /// <summary>
     /// Grava só os campos simples das entidades (as navegações viram listas separadas no arquivo).
@@ -64,10 +69,10 @@ public sealed class BackupService(IDbContextFactory<DevFlowDbContext> factory, I
             Versao = VersaoAtual,
             ExportadoEm = clock.UtcNow,
             Users = await db.Users.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct),
-            Modulos = await db.Modulos.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Ordem).ToListAsync(ct),
+            Projetos = await db.Projetos.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Ordem).ToListAsync(ct),
             Empresas = await db.Empresas.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.Nome).ToListAsync(ct),
             Cards = await db.Cards.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.CreatedAt).ToListAsync(ct),
-            CardModulos = await db.CardModulos.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct),
+            CardProjetos = await db.CardProjetos.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct),
             PullRequests = await db.PullRequests.IgnoreQueryFilters().AsNoTracking().ToListAsync(ct),
             Historico = await db.CardHistoricos.IgnoreQueryFilters().AsNoTracking().OrderBy(x => x.EntrouEm).ToListAsync(ct),
         };
@@ -79,9 +84,11 @@ public sealed class BackupService(IDbContextFactory<DevFlowDbContext> factory, I
         BackupArquivo? dados;
         try
         {
-            dados = JsonSerializer.Deserialize<BackupArquivo>(json, Json);
+            dados = JsonNode.Parse(json) is JsonObject raiz
+                ? AtualizarVersao(raiz).Deserialize<BackupArquivo>(Json)
+                : null;
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
             throw new InvalidOperationException("Este arquivo não é um backup válido do DevFlow.", ex);
         }
@@ -95,31 +102,65 @@ public sealed class BackupService(IDbContextFactory<DevFlowDbContext> factory, I
         await using var transacao = await db.Database.BeginTransactionAsync(ct);
 
         // Apaga tudo (de verdade) e grava o conteúdo do backup, na ordem das chaves estrangeiras.
-        await db.CardModulos.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+        await db.CardProjetos.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
         await db.PullRequests.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
         await db.CardHistoricos.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
         await db.Cards.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
         await db.Empresas.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
-        await db.Modulos.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
+        await db.Projetos.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
         await db.Users.IgnoreQueryFilters().ExecuteDeleteAsync(ct);
 
         db.AuditoriaDesligada = true;
         db.Users.AddRange(dados.Users);
-        db.Modulos.AddRange(dados.Modulos);
+        db.Projetos.AddRange(dados.Projetos);
         db.Empresas.AddRange(dados.Empresas);
         db.Cards.AddRange(dados.Cards);
-        db.CardModulos.AddRange(dados.CardModulos);
+        db.CardProjetos.AddRange(dados.CardProjetos);
         db.PullRequests.AddRange(dados.PullRequests);
         db.CardHistoricos.AddRange(dados.Historico);
         await db.SaveChangesAsync(ct);
 
         db.AuditoriaDesligada = false;
-        await SeedData.AplicarAsync(db, ct); // garante o usuário local e os módulos
+        await SeedData.AplicarAsync(db, ct); // garante o usuário local e os projetos
         await transacao.CommitAsync(ct);
 
         return new ResultadoImportacao(
             dados.Cards.Count(c => !c.IsDeleted),
             dados.Empresas.Count(e => !e.IsDeleted),
-            dados.Modulos.Count(m => !m.IsDeleted));
+            dados.Projetos.Count(m => !m.IsDeleted));
+    }
+
+    /// <summary>
+    /// Converte backups antigos para o formato atual.
+    /// Versão 1: "Modulos"/"CardModulos"/"ModuloId" viram projetos e "TeveChamado" vira Origem = Chamado.
+    /// </summary>
+    private static JsonObject AtualizarVersao(JsonObject raiz)
+    {
+        var versao = raiz["Versao"]?.GetValue<int>() ?? 1;
+        if (versao >= 2)
+            return raiz;
+
+        Renomear(raiz, "Modulos", "Projetos");
+        Renomear(raiz, "CardModulos", "CardProjetos");
+        foreach (var ligacao in (raiz["CardProjetos"] as JsonArray ?? []).OfType<JsonObject>())
+            Renomear(ligacao, "ModuloId", "ProjetoId");
+
+        foreach (var card in (raiz["Cards"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            var teveChamado = card["TeveChamado"]?.GetValue<bool>() ?? false;
+            card.Remove("TeveChamado");
+            card["Origem"] = teveChamado ? "Chamado" : "Nenhuma";
+        }
+
+        raiz["Versao"] = 2;
+        return raiz;
+    }
+
+    private static void Renomear(JsonObject obj, string de, string para)
+    {
+        if (!obj.TryGetPropertyValue(de, out var valor))
+            return;
+        obj.Remove(de);
+        obj[para] = valor;
     }
 }

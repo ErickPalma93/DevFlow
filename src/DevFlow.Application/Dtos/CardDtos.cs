@@ -4,31 +4,27 @@ using DevFlow.Domain.Rules;
 
 namespace DevFlow.Application.Dtos;
 
-/// <summary>O que o card mostra no quadro.</summary>
+/// <summary>PR como aparece no card do quadro.</summary>
+public sealed record PrResumoDto(string Texto, string? Url);
+
+/// <summary>Tudo que o card mostra no quadro.</summary>
 public sealed record CardResumoDto(
     Guid Id,
     string Titulo,
+    string? Descricao,
+    string? Observacao,
     TipoCard Tipo,
     Etapa Etapa,
-    bool TeveChamado,
-    string? NumeroChamado,
-    string? EmpresaNome,
-    IReadOnlyList<string> Modulos,
+    bool Atual,
+    OrigemCard Origem,
+    string? TextoOrigem,
+    IReadOnlyList<string> Projetos,
+    IReadOnlyList<PrResumoDto> PullRequests,
     int DiasNaEtapa,
     bool Parado,
     DateTime? FinalizadoEmLocal,
     int DiasTotal)
 {
-    /// <summary>Quantos módulos aparecem no card antes do "+N".</summary>
-    public const int MaxModulosVisiveis = 3;
-
-    public IEnumerable<string> ModulosVisiveis => Modulos.Take(MaxModulosVisiveis);
-
-    public int ModulosOcultos => Math.Max(0, Modulos.Count - MaxModulosVisiveis);
-
-    /// <summary>"#47001 · LogBR", "#47001" ou null.</summary>
-    public string? TextoChamado => CardTextos.Chamado(TeveChamado, NumeroChamado, EmpresaNome, " · ");
-
     /// <summary>"chegou hoje", "1 dia aqui", "N dias aqui".</summary>
     public string TextoDias => DiasNaEtapa <= 0 ? "chegou hoje" : $"{TempoCalculator.FormatarDias(DiasNaEtapa)} aqui";
 
@@ -36,6 +32,9 @@ public sealed record CardResumoDto(
     public string? TextoFinalizado => FinalizadoEmLocal is { } fim
         ? $"Finalizado {Datas.FormatarData(fim)} · {CardTextos.DiasNoTotal(DiasTotal)}"
         : null;
+
+    /// <summary>Mostra o chip Atual/Pausado? Só em Em Desenvolvimento.</summary>
+    public bool MostraSituacao => Etapa == Etapa.EmDesenvolvimento;
 }
 
 public static class CardTextos
@@ -43,18 +42,26 @@ public static class CardTextos
     /// <summary>Número do chamado com "#" na frente (sem duplicar).</summary>
     public static string NumeroChamado(string numero) => "#" + numero.Trim().TrimStart('#');
 
-    public static string? Chamado(bool teveChamado, string? numero, string? empresa, string separador)
+    /// <summary>
+    /// Detalhes da origem, sem o nome dela:
+    /// Email → "LogBR · ana@logbr.com"; Teams → "Ana Souza"; Chamado → "#47001 · LogBR".
+    /// Null quando não há nada para mostrar.
+    /// </summary>
+    public static string? Origem(OrigemCard origem, string? numero, string? empresa, string? nome, string? email, string separador = " · ")
     {
-        if (!teveChamado)
-            return null;
-
-        var temNumero = !string.IsNullOrWhiteSpace(numero);
-        var temEmpresa = !string.IsNullOrWhiteSpace(empresa);
-        if (temNumero && temEmpresa) return NumeroChamado(numero!) + separador + empresa!.Trim();
-        if (temNumero) return NumeroChamado(numero!);
-        if (temEmpresa) return "Chamado" + separador + empresa!.Trim();
-        return "Chamado";
+        IEnumerable<string?> partes = origem switch
+        {
+            OrigemCard.Email => [empresa, email],
+            OrigemCard.Teams => [nome],
+            OrigemCard.Chamado => [string.IsNullOrWhiteSpace(numero) ? null : NumeroChamado(numero), empresa],
+            _ => [],
+        };
+        var texto = string.Join(separador, partes.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
+        return texto.Length == 0 ? null : texto;
     }
+
+    public static string? Origem(Card c, string separador = " · ") =>
+        Origem(c.Origem, c.NumeroChamado, c.Empresa?.Nome, c.SolicitanteNome, c.SolicitanteEmail, separador);
 
     public static string DiasNoTotal(int dias) => dias <= 0 ? "no mesmo dia" : $"{TempoCalculator.FormatarQuantidadeDias(dias)} no total";
 }
@@ -68,13 +75,22 @@ public sealed class CardFormDto
     public string? Observacao { get; set; }
     public Etapa Etapa { get; set; } = Etapa.EmEspera;
     public TipoCard Tipo { get; set; } = TipoCard.NovoDesenvolvimento;
-    public bool TeveChamado { get; set; }
+
+    public OrigemCard Origem { get; set; } = OrigemCard.Nenhuma;
     public string? NumeroChamado { get; set; }
+    public string? SolicitanteNome { get; set; }
+    public string? SolicitanteEmail { get; set; }
 
     /// <summary>Nome digitado ou escolhido. Se não existir, a empresa é criada ao salvar.</summary>
     public string? EmpresaNome { get; set; }
 
-    public List<Guid> ModuloIds { get; set; } = [];
+    /// <summary>
+    /// Em Desenvolvimento: true = atual, false = pausado.
+    /// Null = automático (vira o atual se nenhum outro card for o atual).
+    /// </summary>
+    public bool? Atual { get; set; }
+
+    public List<Guid> ProjetoIds { get; set; } = [];
     public List<PullRequestFormDto> PullRequests { get; set; } = [];
 }
 
@@ -92,13 +108,6 @@ public sealed class PullRequestFormDto
 
 public sealed record TempoEtapaDto(string Nome, string Texto);
 
-public sealed record HistoricoDto(Etapa Etapa, Etapa? EtapaAnterior, DateTime EntrouEmLocal)
-{
-    public string Descricao => EtapaAnterior is { } de
-        ? $"{de.Nome()} → {Etapa.Nome()}"
-        : $"Criado na etapa {Etapa.Nome()}";
-}
-
 /// <summary>Tudo que o painel do card mostra.</summary>
 public sealed record CardDetalheDto(
     CardFormDto Form,
@@ -106,8 +115,7 @@ public sealed record CardDetalheDto(
     DateTime? FinalizadoEmLocal,
     int DiasNaEtapa,
     IReadOnlyList<TempoEtapaDto> Tempos,
-    string TempoTotal,
-    IReadOnlyList<HistoricoDto> Historico);
+    string TempoTotal);
 
 public sealed record ColunaDto(Etapa Etapa, IReadOnlyList<CardResumoDto> Cards)
 {
@@ -133,6 +141,6 @@ public sealed record MesDto(int Ano, int Mes)
 /// <summary>O quadro inteiro, já filtrado pela busca e pelo mês dos finalizados.</summary>
 public sealed record QuadroDto(IReadOnlyList<ColunaDto> Colunas, IReadOnlyList<MesDto> MesesFinalizados);
 
-public sealed record ModuloDto(Guid Id, string Nome);
+public sealed record ProjetoDto(Guid Id, string Nome);
 
 public sealed record EmpresaDto(Guid Id, string Nome);

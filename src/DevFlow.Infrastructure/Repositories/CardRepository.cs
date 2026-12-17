@@ -15,7 +15,7 @@ public sealed class CardRepository(IDbContextFactory<DevFlowDbContext> factory) 
     private static IQueryable<Card> ComTudo(DevFlowDbContext db) =>
         db.Cards
             .Include(c => c.Empresa)
-            .Include(c => c.Modulos).ThenInclude(m => m.Modulo)
+            .Include(c => c.Projetos).ThenInclude(m => m.Projeto)
             .Include(c => c.PullRequests)
             .Include(c => c.Historico)
             .AsSplitQuery();

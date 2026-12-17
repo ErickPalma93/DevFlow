@@ -8,7 +8,7 @@ namespace DevFlow.Application.Abstractions;
 /// </summary>
 public interface ICardRepository
 {
-    /// <summary>Todos os cards (com módulos, PRs, histórico e empresa).</summary>
+    /// <summary>Todos os cards (com projetos, PRs, histórico e empresa).</summary>
     Task<List<Card>> ListarAsync(CancellationToken ct = default);
 
     Task<Card?> ObterAsync(Guid id, CancellationToken ct = default);
@@ -19,10 +19,10 @@ public interface ICardRepository
     Task<bool> AlterarAsync(Guid id, Action<Card> alteracao, CancellationToken ct = default);
 }
 
-/// <summary>Tabelas configuráveis (módulos e empresas).</summary>
+/// <summary>Tabelas configuráveis (projetos e empresas).</summary>
 public interface ICatalogoRepository
 {
-    Task<List<Modulo>> ListarModulosAsync(CancellationToken ct = default);
+    Task<List<Projeto>> ListarProjetosAsync(CancellationToken ct = default);
 
     Task<List<Empresa>> ListarEmpresasAsync(CancellationToken ct = default);
 

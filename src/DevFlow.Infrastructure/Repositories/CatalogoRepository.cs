@@ -7,10 +7,10 @@ namespace DevFlow.Infrastructure.Repositories;
 
 public sealed class CatalogoRepository(IDbContextFactory<DevFlowDbContext> factory) : ICatalogoRepository
 {
-    public async Task<List<Modulo>> ListarModulosAsync(CancellationToken ct = default)
+    public async Task<List<Projeto>> ListarProjetosAsync(CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        return await db.Modulos.AsNoTracking().OrderBy(m => m.Ordem).ToListAsync(ct);
+        return await db.Projetos.AsNoTracking().OrderBy(m => m.Ordem).ToListAsync(ct);
     }
 
     public async Task<List<Empresa>> ListarEmpresasAsync(CancellationToken ct = default)

@@ -20,9 +20,9 @@ public class DevFlowDbContext(
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Card> Cards => Set<Card>();
-    public DbSet<Modulo> Modulos => Set<Modulo>();
+    public DbSet<Projeto> Projetos => Set<Projeto>();
     public DbSet<Empresa> Empresas => Set<Empresa>();
-    public DbSet<CardModulo> CardModulos => Set<CardModulo>();
+    public DbSet<CardProjeto> CardProjetos => Set<CardProjeto>();
     public DbSet<PullRequest> PullRequests => Set<PullRequest>();
     public DbSet<CardHistorico> CardHistoricos => Set<CardHistorico>();
 
@@ -41,6 +41,7 @@ public class DevFlowDbContext(
         // Enums gravados como texto: o banco fica legível e não quebra se a ordem mudar.
         c.Properties<Etapa>().HaveConversion<string>().HaveMaxLength(30);
         c.Properties<TipoCard>().HaveConversion<string>().HaveMaxLength(30);
+        c.Properties<OrigemCard>().HaveConversion<string>().HaveMaxLength(20);
         c.Properties<UserRole>().HaveConversion<string>().HaveMaxLength(20);
     }
 
@@ -54,9 +55,9 @@ public class DevFlowDbContext(
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 
-        b.Entity<Modulo>(e =>
+        b.Entity<Projeto>(e =>
         {
-            e.ToTable("Modulos");
+            e.ToTable("Projetos");
             e.Property(x => x.Nome).HasMaxLength(100).IsRequired();
             e.HasQueryFilter(x => !x.IsDeleted);
         });
@@ -74,9 +75,11 @@ public class DevFlowDbContext(
             e.ToTable("Cards");
             e.Property(x => x.Titulo).HasMaxLength(300).IsRequired();
             e.Property(x => x.NumeroChamado).HasMaxLength(50);
+            e.Property(x => x.SolicitanteNome).HasMaxLength(200);
+            e.Property(x => x.SolicitanteEmail).HasMaxLength(200);
             e.HasOne(x => x.Empresa).WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
-            e.HasMany(x => x.Modulos).WithOne().HasForeignKey(x => x.CardId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Projetos).WithOne().HasForeignKey(x => x.CardId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.PullRequests).WithOne().HasForeignKey(x => x.CardId).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Historico).WithOne().HasForeignKey(x => x.CardId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.OwnerUserId, x.Etapa });
@@ -85,11 +88,11 @@ public class DevFlowDbContext(
             e.HasQueryFilter(x => !x.IsDeleted && x.OwnerUserId == CurrentUserId);
         });
 
-        b.Entity<CardModulo>(e =>
+        b.Entity<CardProjeto>(e =>
         {
-            e.ToTable("CardModulos");
-            e.HasOne(x => x.Modulo).WithMany().HasForeignKey(x => x.ModuloId).OnDelete(DeleteBehavior.Restrict);
-            e.HasIndex(x => new { x.CardId, x.ModuloId });
+            e.ToTable("CardProjetos");
+            e.HasOne(x => x.Projeto).WithMany().HasForeignKey(x => x.ProjetoId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.CardId, x.ProjetoId });
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 
@@ -100,6 +103,8 @@ public class DevFlowDbContext(
             e.Property(x => x.Rotulo).HasMaxLength(100);
             e.Ignore(x => x.EhUrl);
             e.Ignore(x => x.Texto);
+            e.Ignore(x => x.Numero);
+            e.Ignore(x => x.TextoCurto);
             e.HasQueryFilter(x => !x.IsDeleted);
         });
 

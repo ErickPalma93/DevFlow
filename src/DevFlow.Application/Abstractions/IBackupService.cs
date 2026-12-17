@@ -1,6 +1,6 @@
 namespace DevFlow.Application.Abstractions;
 
-public sealed record ResultadoImportacao(int Cards, int Empresas, int Modulos);
+public sealed record ResultadoImportacao(int Cards, int Empresas, int Projetos);
 
 /// <summary>Exporta e importa todos os dados em JSON.</summary>
 public interface IBackupService

@@ -14,7 +14,11 @@ public interface ICardService
     /// <summary>Cria ou atualiza. Retorna o Id do card.</summary>
     Task<Guid> SalvarAsync(CardFormDto form, CancellationToken ct = default);
 
+    /// <summary>Muda a etapa. Quem chega em Desenvolvimento vira o atual se não houver outro.</summary>
     Task MoverAsync(Guid id, Etapa novaEtapa, CancellationToken ct = default);
+
+    /// <summary>Marca o card (em Desenvolvimento) como atual ou pausado. Marcar como atual pausa os outros.</summary>
+    Task DefinirAtualAsync(Guid id, bool atual, CancellationToken ct = default);
 
     /// <summary>Exclusão lógica (soft delete).</summary>
     Task ExcluirAsync(Guid id, CancellationToken ct = default);
@@ -22,7 +26,7 @@ public interface ICardService
 
 public interface ICatalogoService
 {
-    Task<IReadOnlyList<ModuloDto>> ListarModulosAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<ProjetoDto>> ListarProjetosAsync(CancellationToken ct = default);
 
     Task<IReadOnlyList<EmpresaDto>> ListarEmpresasAsync(CancellationToken ct = default);
 }
@@ -37,5 +41,8 @@ public interface IAnaliseService
 
 public interface IRelatorioService
 {
-    Task<RelatorioDto> GerarAsync(Domain.Rules.TipoPeriodo tipo, DateOnly referencia, CancellationToken ct = default);
+    Task<RelatorioDto> GerarAsync(int ano, int mes, CancellationToken ct = default);
+
+    /// <summary>Meses disponíveis no dropdown.</summary>
+    Task<IReadOnlyList<MesDto>> ListarMesesAsync(CancellationToken ct = default);
 }

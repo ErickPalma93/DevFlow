@@ -1,7 +1,6 @@
 using DevFlow.Application.Calculos;
 using DevFlow.Domain.Entities;
 using DevFlow.Domain.Enums;
-using DevFlow.Domain.Rules;
 using DevFlow.Tests.Support;
 
 namespace DevFlow.Tests.Application;
@@ -9,85 +8,61 @@ namespace DevFlow.Tests.Application;
 public class RelatorioBuilderTests
 {
     [Fact]
-    public void Relatorio_da_semana_no_formato_combinado()
+    public void Relatorio_do_mes_no_formato_simples()
     {
-        var relatorio = RelatorioBuilder.Gerar(
-            Cenario.Todos(), Periodo.Semana(new DateOnly(2026, 12, 16)), Cenario.Agora, Fuso.Brasilia);
+        var cards = Cenario.Todos();
+        cards.Single(c => c.Etapa == Etapa.EmDesenvolvimento).Atual = true;
 
-        var esperado = """
-            DEVFLOW — RELATÓRIO DE ATIVIDADES
-            PERÍODO: SEMANA DE 14/12/2026 A 20/12/2026
-            Gerado em 16/12/2026 17:10
-            ============================================================
+        var r = RelatorioBuilder.Gerar(cards, 2026, 12, Cenario.Agora, Fuso.Brasilia);
 
-            RESUMO
-              Finalizados ............ 1
-              Novos desenvolvimentos . 0
-              Correções .............. 1
-              Chamados finalizados ... 1
-              Cards criados .......... 1
-              Movimentações .......... 1
+        var esperado = string.Join("\r\n",
+            "DEVFLOW — RELATÓRIO DE DEZEMBRO DE 2026",
+            "Gerado em 16/12/2026 17:10",
+            "============================================================",
+            "",
+            "RESUMO",
+            "  Finalizados no mês ..... 1",
+            "  Em desenvolvimento ..... 1",
+            "  Em homologação ......... 0",
+            "  Em espera .............. 1",
+            "",
+            "------------------------------------------------------------",
+            "FINALIZADOS NO MÊS (1)",
+            "------------------------------------------------------------",
+            "- Corrigir rateio de frota",
+            "",
+            "------------------------------------------------------------",
+            "EM DESENVOLVIMENTO (1)",
+            "------------------------------------------------------------",
+            "- Ajustar cálculo de ICMS no CT-e (atual)",
+            "",
+            "------------------------------------------------------------",
+            "EM HOMOLOGAÇÃO (0)",
+            "------------------------------------------------------------",
+            "  (nenhum)",
+            "",
+            "------------------------------------------------------------",
+            "EM ESPERA (1)",
+            "------------------------------------------------------------",
+            "- Nova tela de motoristas",
+            "");
 
-            ------------------------------------------------------------
-            FINALIZADOS NO PERÍODO
-            ------------------------------------------------------------
-            - [Correção] Corrigir rateio de frota
-                Módulos: WR.Frota
-                Chamado: #47001 — LogBR
-                PRs: #1100
-                Descrição: ...
-                Obs.: ...
-                Finalizado em 15/12/2026 17:10 — 5 dias do início ao fim
-
-            ------------------------------------------------------------
-            MOVIMENTAÇÕES
-            ------------------------------------------------------------
-            15/12/2026 17:10  Corrigir rateio de frota: Em Homologação → Finalizados
-
-            ------------------------------------------------------------
-            CRIADOS NO PERÍODO
-            ------------------------------------------------------------
-            - 14/12/2026 17:10  Nova tela de motoristas (Em Espera)
-
-            ------------------------------------------------------------
-            EM ANDAMENTO AGORA
-            ------------------------------------------------------------
-            EM ESPERA (1)
-            - Nova tela de motoristas — 2 dias nesta etapa
-            EM DESENVOLVIMENTO (1)
-            - Ajustar cálculo de ICMS no CT-e — 8 dias nesta etapa — chamado #48213 (Transportes Silva)
-            EM HOMOLOGAÇÃO (0)
-              (vazio)
-
-            """.ReplaceLineEndings("\r\n");
-
-        Assert.Equal(esperado, relatorio.Texto);
-        Assert.Equal("devflow-semana-2026-12-14.txt", relatorio.NomeArquivo);
+        Assert.Equal(esperado, r.Texto);
+        Assert.Equal("devflow-relatorio-2026-12.txt", r.NomeArquivo);
     }
 
     [Fact]
-    public void Relatorio_do_dia_mostra_so_o_que_aconteceu_no_dia()
+    public void Finalizados_sao_so_os_do_mes_escolhido()
     {
-        var relatorio = RelatorioBuilder.Gerar(
-            Cenario.Todos(), Periodo.Dia(new DateOnly(2026, 12, 14)), Cenario.Agora, Fuso.Brasilia);
+        var r = RelatorioBuilder.Gerar(Cenario.Todos(), 2026, 11, Cenario.Agora, Fuso.Brasilia);
 
-        Assert.Contains("PERÍODO: DIA 14/12/2026", relatorio.Texto);
-        Assert.Contains("  Finalizados ............ 0", relatorio.Texto);
-        Assert.Contains("  Cards criados .......... 1", relatorio.Texto);
-        Assert.Contains("  Movimentações .......... 0", relatorio.Texto);
-        Assert.Contains("FINALIZADOS NO PERÍODO\r\n------------------------------------------------------------\r\n  (nenhum)", relatorio.Texto);
-        Assert.Equal("devflow-dia-2026-12-14.txt", relatorio.NomeArquivo);
-    }
-
-    [Fact]
-    public void Relatorio_do_mes_conta_tudo_de_dezembro()
-    {
-        var relatorio = RelatorioBuilder.Gerar(
-            Cenario.Todos(), Periodo.Mes(2026, 12), Cenario.Agora, Fuso.Brasilia);
-
-        Assert.Contains("PERÍODO: MÊS DE DEZEMBRO DE 2026 (01/12/2026 A 31/12/2026)", relatorio.Texto);
-        Assert.Contains("  Cards criados .......... 3", relatorio.Texto);
-        Assert.Equal("devflow-mes-2026-12.txt", relatorio.NomeArquivo);
+        Assert.StartsWith("DEVFLOW — RELATÓRIO DE NOVEMBRO DE 2026\r\n", r.Texto);
+        Assert.Contains("  Finalizados no mês ..... 0", r.Texto);
+        Assert.Contains("FINALIZADOS NO MÊS (0)\r\n------------------------------------------------------------\r\n  (nenhum)", r.Texto);
+        // As etapas em andamento são sempre "agora".
+        Assert.Contains("  Em desenvolvimento ..... 1", r.Texto);
+        Assert.DoesNotContain("(atual)", r.Texto);
+        Assert.Equal("devflow-relatorio-2026-11.txt", r.NomeArquivo);
     }
 
     [Fact]
@@ -96,33 +71,21 @@ public class RelatorioBuilderTests
         var cards = Cenario.Todos();
         foreach (var c in cards) c.IsDeleted = true;
 
-        var relatorio = RelatorioBuilder.Gerar(cards, Periodo.Mes(2026, 12), Cenario.Agora, Fuso.Brasilia);
+        var r = RelatorioBuilder.Gerar(cards, 2026, 12, Cenario.Agora, Fuso.Brasilia);
 
-        Assert.Contains("  Cards criados .......... 0", relatorio.Texto);
-        Assert.DoesNotContain("rateio", relatorio.Texto);
+        Assert.DoesNotContain("- ", r.Texto.Replace("DEVFLOW — ", ""));
+        Assert.Contains("  Em espera .............. 0", r.Texto);
     }
 
     [Fact]
-    public void Descricao_com_varias_linhas_fica_alinhada()
+    public void Atual_vem_primeiro_e_os_outros_pela_ordem_de_chegada()
     {
-        var card = Cenario.RateioFrota();
-        card.Descricao = "linha 1\nlinha 2";
+        var antigo = Card.Criar("Antigo", TipoCard.Correcao, Etapa.EmDesenvolvimento, Cenario.Dono, Fuso.Local(2026, 12, 1));
+        var novo = Card.Criar("Novo", TipoCard.Correcao, Etapa.EmDesenvolvimento, Cenario.Dono, Fuso.Local(2026, 12, 10));
+        novo.Atual = true;
 
-        var texto = RelatorioBuilder.Gerar([card], Periodo.Mes(2026, 12), Cenario.Agora, Fuso.Brasilia).Texto;
+        var r = RelatorioBuilder.Gerar([antigo, novo], 2026, 12, Cenario.Agora, Fuso.Brasilia);
 
-        Assert.Contains("    Descrição: linha 1\r\n      linha 2\r\n", texto);
-    }
-
-    [Fact]
-    public void Pr_com_rotulo_e_url()
-    {
-        var card = Card.Criar("X", TipoCard.Correcao, Etapa.EmEspera, Cenario.Dono, Fuso.Local(2026, 12, 15));
-        card.PullRequests.Add(new PullRequest { Valor = "https://git/pr/9", Rotulo = "API" });
-        card.MoverPara(Etapa.Finalizados, Fuso.Local(2026, 12, 15, 18, 0));
-
-        var texto = RelatorioBuilder.Gerar([card], Periodo.Dia(new DateOnly(2026, 12, 15)), Cenario.Agora, Fuso.Brasilia).Texto;
-
-        Assert.Contains("    PRs: API (https://git/pr/9)", texto);
-        Assert.Contains("— no mesmo dia", texto);
+        Assert.Contains("EM DESENVOLVIMENTO (2)\r\n------------------------------------------------------------\r\n- Novo (atual)\r\n- Antigo\r\n", r.Texto);
     }
 }

@@ -4,7 +4,7 @@ using DevFlow.Domain.Entities;
 
 namespace DevFlow.Application.Calculos;
 
-/// <summary>Busca do topo: título, descrição, chamado, empresa, módulo ou PR. Ignora acentos e maiúsculas.</summary>
+/// <summary>Busca do topo: título, descrição, observação, chamado, solicitante, empresa, projeto ou PR. Ignora acentos e maiúsculas.</summary>
 public static class CardBusca
 {
     public static bool Corresponde(Card card, string? termo)
@@ -20,10 +20,13 @@ public static class CardBusca
     {
         yield return card.Titulo;
         yield return card.Descricao;
+        yield return card.Observacao;
         yield return card.NumeroChamado;
+        yield return card.SolicitanteNome;
+        yield return card.SolicitanteEmail;
         yield return card.Empresa?.Nome;
-        foreach (var m in card.Modulos.Where(m => !m.IsDeleted))
-            yield return m.Modulo?.Nome;
+        foreach (var m in card.Projetos.Where(m => !m.IsDeleted))
+            yield return m.Projeto?.Nome;
         foreach (var pr in card.PullRequests.Where(p => !p.IsDeleted))
         {
             yield return pr.Valor;
