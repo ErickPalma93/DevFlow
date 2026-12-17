@@ -1,6 +1,6 @@
 @* Um card no quadro. Clique ou Enter abre; arraste ou use as setas para mudar de etapa. *@
 <article id="card-@Card.Id"
-         class="card @(Card.Parado ? "card-parado" : "") @(Card.Etapa == Etapa.Finalizados ? "card-finalizado" : "") @(Arrastando ? "card-arrastando" : "")"
+         class="card @ClasseEtapa @(Card.Parado ? "card-parado" : "") @(Card.Atual ? "card-atual" : "") @(Arrastando ? "card-arrastando" : "")"
          tabindex="0" role="button" draggable="true"
          aria-label="@DescricaoAcessivel"
          @onclick="() => AoAbrir.InvokeAsync(Card.Id)"
@@ -9,38 +9,93 @@
          @ondragend="() => AoTerminarArrasto.InvokeAsync()">
 
     <div class="card-topo">
-        <span class="etiqueta @(Card.Tipo == TipoCard.Correcao ? "etiqueta-correcao" : "etiqueta-novo")">@Card.Tipo.NomeCurto()</span>
-        @if (Card.TextoChamado is { } chamado)
+        <span class="bolinha" title="@Card.Etapa.Nome()" aria-hidden="true"></span>
+        <span class="etiqueta @(Card.Tipo == TipoCard.Correcao ? "etiqueta-correcao" : "etiqueta-novo")" title="@Card.Tipo.Nome()">@Card.Tipo.NomeCurto()</span>
+        @if (Card.MostraSituacao)
         {
-            <span class="card-chamado" title="Chamado">@chamado</span>
+            <button type="button" class="situacao @(Card.Atual ? "situacao-atual" : "situacao-pausado")"
+                    title="@(Card.Atual ? "Card atual. Clique para pausar." : "Pausado. Clique para marcar como o atual.")"
+                    aria-label="@(Card.Atual ? "Card atual. Clique para pausar." : "Pausado. Clique para marcar como o atual.")"
+                    @onclick="() => AoAlternarAtual.InvokeAsync(Card.Id)" @onclick:stopPropagation="true"
+                    @onkeydown:stopPropagation="true">
+                @if (Card.Atual)
+                {
+                    <span class="situacao-pulso" aria-hidden="true"></span><span>Atual</span>
+                }
+                else
+                {
+                    <Icone Nome="pausa" Tamanho="13" /><span>Pausado</span>
+                }
+            </button>
         }
     </div>
 
     <h3 class="card-titulo">@Card.Titulo</h3>
 
-    @if (Card.Modulos.Count > 0)
+    @if (!string.IsNullOrWhiteSpace(Card.Descricao))
     {
-        <div class="chips">
-            @foreach (var modulo in Card.ModulosVisiveis)
+        <p class="card-descricao">@Card.Descricao</p>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(Card.Observacao))
+    {
+        <p class="card-observacao"><Icone Nome="nota" Tamanho="14" /><span>@Card.Observacao</span></p>
+    }
+
+    @if (Card.Origem != OrigemCard.Nenhuma)
+    {
+        <p class="card-origem" title="Origem: @Card.Origem.Nome()">
+            <Icone Nome="@Icone.DaOrigem(Card.Origem)" Tamanho="15" />
+            <strong>@Card.Origem.Nome()</strong>
+            @if (Card.TextoOrigem is { } origem)
             {
-                <span class="chip">@modulo</span>
+                <span class="card-origem-texto">@origem</span>
             }
-            @if (Card.ModulosOcultos > 0)
+        </p>
+    }
+
+    @if (Card.Projetos.Count > 0)
+    {
+        <div class="chips" aria-label="Projetos">
+            @foreach (var projeto in Card.Projetos)
             {
-                <span class="chip chip-mais" title="@string.Join(", ", Card.Modulos.Skip(CardResumoDto.MaxModulosVisiveis))">+@Card.ModulosOcultos</span>
+                <span class="chip">@projeto</span>
             }
         </div>
+    }
+
+    @if (Card.PullRequests.Count > 0)
+    {
+        <ul class="card-prs" aria-label="Pull Requests">
+            @foreach (var pr in Card.PullRequests)
+            {
+                <li>
+                    @if (pr.Url is { } url)
+                    {
+                        <a class="card-pr card-pr-link" href="@url" title="Abrir @pr.Texto no navegador"
+                           @onclick="() => AoAbrirLink.InvokeAsync(url)" @onclick:preventDefault="true" @onclick:stopPropagation="true"
+                           @onkeydown:stopPropagation="true">
+                            <Icone Nome="pr" Tamanho="14" /><span>@pr.Texto</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="card-pr"><Icone Nome="pr" Tamanho="14" /><span>@pr.Texto</span></span>
+                    }
+                </li>
+            }
+        </ul>
     }
 
     <div class="card-rodape">
         @if (Card.TextoFinalizado is { } finalizado)
         {
-            <span class="card-dias card-dias-fim"><Icone Nome="finalizados" Tamanho="16" /> @finalizado</span>
+            <span class="card-dias card-dias-fim"><Icone Nome="finalizados" Tamanho="15" /> @finalizado</span>
         }
         else
         {
             <span class="card-dias @(Card.Parado ? "dias-alerta" : "")">
-                <Icone Nome="@(Card.Parado ? "alerta" : "relogio")" Tamanho="16" /> @Card.TextoDias
+                <Icone Nome="@(Card.Parado ? "alerta" : "relogio")" Tamanho="15" /> @Card.TextoDias
             </span>
         }
 
@@ -70,11 +125,26 @@
     [Parameter] public bool Arrastando { get; set; }
     [Parameter] public EventCallback<Guid> AoAbrir { get; set; }
     [Parameter] public EventCallback<(Guid Id, Etapa Etapa)> AoMover { get; set; }
+    [Parameter] public EventCallback<Guid> AoAlternarAtual { get; set; }
+    [Parameter] public EventCallback<string> AoAbrirLink { get; set; }
     [Parameter] public EventCallback<Guid> AoArrastar { get; set; }
     [Parameter] public EventCallback AoTerminarArrasto { get; set; }
 
+    /// <summary>Cor da bolinha: cada etapa tem a sua.</summary>
+    public static string ClasseDaEtapa(Etapa etapa) => etapa switch
+    {
+        Etapa.EmEspera => "etapa-espera",
+        Etapa.EmDesenvolvimento => "etapa-desenvolvimento",
+        Etapa.EmHomologacao => "etapa-homologacao",
+        _ => "etapa-finalizados",
+    };
+
+    private string ClasseEtapa => ClasseDaEtapa(Card.Etapa);
+
     private string DescricaoAcessivel =>
-        $"{Card.Tipo.NomeCurto()}: {Card.Titulo}. {Card.TextoFinalizado ?? Card.TextoDias}. Enter para abrir.";
+        $"{Card.Tipo.Nome()}: {Card.Titulo}." +
+        (Card.MostraSituacao ? (Card.Atual ? " Card atual." : " Pausado.") : "") +
+        $" {Card.TextoFinalizado ?? Card.TextoDias}. Enter para abrir.";
 
     private async Task TeclaAsync(KeyboardEventArgs e)
     {

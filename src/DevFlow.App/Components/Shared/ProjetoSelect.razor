@@ -2,20 +2,20 @@
 <div class="multi">
     <button type="button" id="@Id" class="campo multi-botao" aria-haspopup="listbox" aria-expanded="@(_aberto ? "true" : "false")"
             @onclick="() => _aberto = !_aberto" @onkeydown="Tecla" @onkeydown:stopPropagation="_aberto">
-        <span>@(Selecionados.Count == 0 ? "Escolher módulos" : Selecionados.Count == 1 ? "1 módulo escolhido" : $"{Selecionados.Count} módulos escolhidos")</span>
+        <span>@(Selecionados.Count == 0 ? "Escolher projetos" : Selecionados.Count == 1 ? "1 projeto escolhido" : $"{Selecionados.Count} projetos escolhidos")</span>
         <Icone Nome="seta-baixo" Tamanho="16" />
     </button>
 
     @if (_aberto)
     {
-        <div class="multi-painel" role="listbox" aria-multiselectable="true" aria-label="Módulos"
+        <div class="multi-painel" role="listbox" aria-multiselectable="true" aria-label="Projetos"
              @onkeydown="Tecla" @onkeydown:stopPropagation="true">
-            @foreach (var modulo in Opcoes)
+            @foreach (var projeto in Opcoes)
             {
-                var marcado = Selecionados.Contains(modulo.Id);
+                var marcado = Selecionados.Contains(projeto.Id);
                 <label class="multi-opcao @(marcado ? "multi-opcao-marcada" : "")">
-                    <input type="checkbox" checked="@marcado" @onchange="() => AlternarAsync(modulo.Id)" />
-                    <span>@modulo.Nome</span>
+                    <input type="checkbox" checked="@marcado" @onchange="() => AlternarAsync(projeto.Id)" />
+                    <span>@projeto.Nome</span>
                 </label>
             }
             <div class="multi-rodape">
@@ -27,12 +27,12 @@
     @if (Selecionados.Count > 0)
     {
         <div class="chips chips-removiveis">
-            @foreach (var modulo in Opcoes.Where(o => Selecionados.Contains(o.Id)))
+            @foreach (var projeto in Opcoes.Where(o => Selecionados.Contains(o.Id)))
             {
                 <span class="chip chip-grande">
-                    @modulo.Nome
-                    <button type="button" class="chip-remover" aria-label="Remover @modulo.Nome" title="Remover"
-                            @onclick="() => AlternarAsync(modulo.Id)">
+                    @projeto.Nome
+                    <button type="button" class="chip-remover" aria-label="Remover @projeto.Nome" title="Remover"
+                            @onclick="() => AlternarAsync(projeto.Id)">
                         <Icone Nome="fechar" Tamanho="14" />
                     </button>
                 </span>
@@ -44,8 +44,8 @@
 @code {
     private bool _aberto;
 
-    [Parameter] public string Id { get; set; } = "modulos";
-    [Parameter] public IReadOnlyList<ModuloDto> Opcoes { get; set; } = [];
+    [Parameter] public string Id { get; set; } = "projetos";
+    [Parameter] public IReadOnlyList<ProjetoDto> Opcoes { get; set; } = [];
     [Parameter] public List<Guid> Selecionados { get; set; } = [];
     [Parameter] public EventCallback<List<Guid>> SelecionadosChanged { get; set; }
 

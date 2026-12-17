@@ -50,6 +50,35 @@
                     </div>
                 </div>
 
+                @if (_form.Etapa == Etapa.EmDesenvolvimento)
+                {
+                    <div class="campo-grupo">
+                        <span class="rotulo" id="f-situacao">Situação no desenvolvimento</span>
+                        <div class="segmentado" role="radiogroup" aria-labelledby="f-situacao">
+                            <button type="button" role="radio" aria-checked="@(_form.Atual == true ? "true" : "false")"
+                                    class="segmento @(_form.Atual == true ? "segmento-ativo segmento-atual" : "")"
+                                    @onclick="() => _form.Atual = true">
+                                <span class="situacao-pulso" aria-hidden="true"></span> Atual
+                            </button>
+                            <button type="button" role="radio" aria-checked="@(_form.Atual == false ? "true" : "false")"
+                                    class="segmento @(_form.Atual == false ? "segmento-ativo" : "")"
+                                    @onclick="() => _form.Atual = false">
+                                <Icone Nome="pausa" Tamanho="14" /> Pausado
+                            </button>
+                        </div>
+                        <p class="dica">
+                            @if (_form.Atual is null)
+                            {
+                                <text>Se nenhum outro card for o atual, este vira o atual.</text>
+                            }
+                            else
+                            {
+                                <text>Só um card é o atual: marcar este pausa os outros.</text>
+                            }
+                        </p>
+                    </div>
+                }
+
                 <div class="campo-grupo">
                     <label class="rotulo" for="f-descricao">Descrição</label>
                     <textarea id="f-descricao" class="campo" rows="3" placeholder="Detalhes da tarefa" @bind="_form.Descricao"></textarea>
@@ -60,30 +89,61 @@
                     <textarea id="f-observacao" class="campo" rows="2" placeholder="Anotações, lembretes…" @bind="_form.Observacao"></textarea>
                 </div>
 
-                <div class="linha linha-chamado">
-                    <div class="campo-grupo">
-                        <label class="rotulo" for="f-chamado">Teve chamado?</label>
-                        <select id="f-chamado" class="campo" @bind="TeveChamado">
-                            <option value="nao">Não</option>
-                            <option value="sim">Sim</option>
-                        </select>
+                <div class="campo-grupo">
+                    <span class="rotulo" id="f-origem">Origem</span>
+                    <div class="segmentado" role="radiogroup" aria-labelledby="f-origem">
+                        @foreach (var origem in OrigemCardExtensions.Todas)
+                        {
+                            <button type="button" role="radio" aria-checked="@(_form.Origem == origem ? "true" : "false")"
+                                    class="segmento @(_form.Origem == origem ? "segmento-ativo" : "")"
+                                    @onclick="() => _form.Origem = origem">
+                                @if (origem != OrigemCard.Nenhuma)
+                                {
+                                    <Icone Nome="@Icone.DaOrigem(origem)" Tamanho="16" />
+                                }
+                                @origem.Nome()
+                            </button>
+                        }
                     </div>
-                    @if (_form.TeveChamado)
-                    {
-                        <div class="campo-grupo">
-                            <label class="rotulo" for="f-numero">Número do chamado</label>
-                            <input id="f-numero" class="campo" maxlength="50" placeholder="Ex.: 47001" @bind="_form.NumeroChamado" />
-                        </div>
-                        <div class="campo-grupo">
-                            <label class="rotulo" for="f-empresa">Empresa</label>
-                            <EmpresaCombo Id="f-empresa" @bind-Valor="_form.EmpresaNome" Opcoes="_empresas" />
-                        </div>
-                    }
                 </div>
 
+                @switch (_form.Origem)
+                {
+                    case OrigemCard.Email:
+                        <div class="linha linha-2">
+                            <div class="campo-grupo">
+                                <label class="rotulo" for="f-empresa">Empresa</label>
+                                <EmpresaCombo Id="f-empresa" @bind-Valor="_form.EmpresaNome" Opcoes="_empresas" />
+                            </div>
+                            <div class="campo-grupo">
+                                <label class="rotulo" for="f-email">Email do solicitante</label>
+                                <input id="f-email" type="email" class="campo" maxlength="200" placeholder="nome@empresa.com.br" @bind="_form.SolicitanteEmail" />
+                            </div>
+                        </div>
+                        break;
+                    case OrigemCard.Teams:
+                        <div class="campo-grupo">
+                            <label class="rotulo" for="f-solicitante">Nome do solicitante</label>
+                            <input id="f-solicitante" class="campo" maxlength="200" placeholder="Quem pediu pelo Teams?" @bind="_form.SolicitanteNome" />
+                        </div>
+                        break;
+                    case OrigemCard.Chamado:
+                        <div class="linha linha-chamado">
+                            <div class="campo-grupo">
+                                <label class="rotulo" for="f-numero">Número do chamado</label>
+                                <input id="f-numero" class="campo" maxlength="50" placeholder="Ex.: 47001" @bind="_form.NumeroChamado" />
+                            </div>
+                            <div class="campo-grupo">
+                                <label class="rotulo" for="f-empresa">Empresa</label>
+                                <EmpresaCombo Id="f-empresa" @bind-Valor="_form.EmpresaNome" Opcoes="_empresas" />
+                            </div>
+                        </div>
+                        break;
+                }
+
                 <div class="campo-grupo">
-                    <label class="rotulo" for="f-modulos">Módulos</label>
-                    <ModuloSelect Id="f-modulos" Opcoes="_modulos" @bind-Selecionados="_form.ModuloIds" />
+                    <label class="rotulo" for="f-projetos">Projetos</label>
+                    <ProjetoSelect Id="f-projetos" Opcoes="_projetos" @bind-Selecionados="_form.ProjetoIds" />
                 </div>
 
                 <div class="campo-grupo">
@@ -116,7 +176,7 @@
                     <div class="linha-pr">
                         <input id="f-pr" class="campo" placeholder="URL (https://…) ou número do PR"
                                @bind="_novoPr" @bind:event="oninput" @onkeydown="TeclaPr" />
-                        <input class="campo campo-rotulo-pr" placeholder="Rótulo (opcional)" aria-label="Rótulo do PR"
+                        <input class="campo campo-rotulo-pr" placeholder="Título do PR (opcional)" aria-label="Título do PR"
                                @bind="_novoPrRotulo" @bind:event="oninput" @onkeydown="TeclaPr" />
                         <button class="botao botao-secundario" @onclick="AdicionarPr" disabled="@string.IsNullOrWhiteSpace(_novoPr)">Adicionar</button>
                     </div>
@@ -140,16 +200,6 @@
                             </div>
                         </div>
 
-                        <h3 class="secao-titulo">Histórico</h3>
-                        <ol class="historico">
-                            @foreach (var h in _detalhe.Historico)
-                            {
-                                <li>
-                                    <time class="historico-data">@Datas.FormatarDataHora(h.EntrouEmLocal)</time>
-                                    <span>@h.Descricao</span>
-                                </li>
-                            }
-                        </ol>
                     </section>
                 }
             </div>
@@ -178,7 +228,7 @@
 @code {
     private CardFormDto? _form;
     private CardDetalheDto? _detalhe;
-    private IReadOnlyList<ModuloDto> _modulos = [];
+    private IReadOnlyList<ProjetoDto> _projetos = [];
     private IReadOnlyList<string> _empresas = [];
     private ElementReference _campoTitulo;
     private string? _novoPr;
@@ -194,17 +244,11 @@
     /// <summary>true quando algo foi salvo/excluído (o quadro precisa recarregar).</summary>
     [Parameter] public EventCallback<bool> AoFechar { get; set; }
 
-    private string TeveChamado
-    {
-        get => _form?.TeveChamado == true ? "sim" : "nao";
-        set { if (_form is not null) _form.TeveChamado = value == "sim"; }
-    }
-
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            _modulos = await Catalogo.ListarModulosAsync();
+            _projetos = await Catalogo.ListarProjetosAsync();
             _empresas = (await Catalogo.ListarEmpresasAsync()).Select(e => e.Nome).ToList();
 
             if (CardId is { } id)

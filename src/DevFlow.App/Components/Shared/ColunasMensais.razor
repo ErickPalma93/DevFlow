@@ -1,0 +1,51 @@
+@* Colunas agrupadas: novos desenvolvimentos x correções finalizados em cada mês. *@
+<div class="legenda" aria-hidden="true">
+    <span class="legenda-item"><span class="legenda-cor cor-novos"></span>Novos desenvolvimentos</span>
+    <span class="legenda-item"><span class="legenda-cor cor-correcoes"></span>Correções</span>
+</div>
+
+<div class="colunas-grafico" role="img" aria-label="@Descricao">
+    @foreach (var mes in Meses)
+    {
+        <div class="colunas-grupo">
+            <div class="colunas-barras">
+                <div class="coluna-barra-area" data-dica="@($"{mes.Rotulo}: {mes.Novos} {(mes.Novos == 1 ? "novo desenvolvimento" : "novos desenvolvimentos")}")">
+                    @if (mes.Novos > 0) { <span class="coluna-valor">@mes.Novos</span> }
+                    <span class="coluna-barra cor-novos" style="height: @Altura(mes.Novos)%"></span>
+                </div>
+                <div class="coluna-barra-area" data-dica="@($"{mes.Rotulo}: {mes.Correcoes} {(mes.Correcoes == 1 ? "correção" : "correções")}")">
+                    @if (mes.Correcoes > 0) { <span class="coluna-valor">@mes.Correcoes</span> }
+                    <span class="coluna-barra cor-correcoes" style="height: @Altura(mes.Correcoes)%"></span>
+                </div>
+            </div>
+            <span class="colunas-rotulo">@mes.Rotulo</span>
+        </div>
+    }
+</div>
+
+<details class="tabela-dados">
+    <summary>Ver como tabela</summary>
+    <table>
+        <thead>
+            <tr><th scope="col">Mês</th><th scope="col">Novos desenvolvimentos</th><th scope="col">Correções</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var mes in Meses)
+            {
+                <tr><th scope="row">@mes.Rotulo</th><td>@mes.Novos</td><td>@mes.Correcoes</td></tr>
+            }
+        </tbody>
+    </table>
+</details>
+
+@code {
+    [Parameter] public IReadOnlyList<MesTipoDto> Meses { get; set; } = [];
+
+    private int Maximo => Meses.Count == 0 ? 0 : Meses.Max(m => Math.Max(m.Novos, m.Correcoes));
+
+    private string Descricao => "Finalizados por mês: " +
+        string.Join("; ", Meses.Select(m => $"{m.Rotulo}, {m.Novos} novos e {m.Correcoes} correções"));
+
+    // As alturas deixam espaço para o número acima da coluna.
+    private int Altura(int valor) => Maximo == 0 || valor == 0 ? 0 : Math.Max(3, valor * 82 / Maximo);
+}

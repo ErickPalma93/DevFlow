@@ -4,59 +4,76 @@
 @inject IClock Clock
 @inject AvisoService Aviso
 
-<div class="pagina">
+<div class="pagina pagina-estreita">
     <div class="barra-acoes">
         <h1 class="titulo-pagina">Relatório</h1>
-
-        <label class="rotulo-inline" for="r-periodo">Período</label>
-        <select id="r-periodo" class="campo campo-curto" @bind="_tipo" @bind:after="GerarAsync">
-            <option value="@TipoPeriodo.Dia">Dia</option>
-            <option value="@TipoPeriodo.Semana">Semana</option>
-            <option value="@TipoPeriodo.Mes">Mês</option>
-        </select>
-
-        <label class="rotulo-inline" for="r-data">Data de referência</label>
-        <input id="r-data" type="date" class="campo campo-curto" @bind="_data" @bind:after="GerarAsync" />
-
-        <span class="espaco"></span>
-        <button class="botao botao-secundario" @onclick="CopiarAsync" disabled="@(_relatorio is null)">
-            <Icone Nome="copiar" Tamanho="18" /> Copiar
-        </button>
-        <button class="botao botao-primario" @onclick="SalvarAsync" disabled="@(_relatorio is null)">
-            <Icone Nome="baixar" Tamanho="18" /> Salvar .txt
-        </button>
     </div>
 
-    <p class="nota">@DescricaoPeriodo</p>
-    <pre class="relatorio" tabindex="0" aria-label="Pré-visualização do relatório">@_relatorio?.Texto</pre>
+    <section class="painel painel-gerar" aria-label="Gerar relatório">
+        <div class="campo-grupo">
+            <label class="rotulo" for="r-mes">Mês</label>
+            <select id="r-mes" class="campo campo-mes" @bind="Mes" @bind:after="MesMudou">
+                @foreach (var mes in _meses)
+                {
+                    <option value="@mes.Chave">@mes.Nome</option>
+                }
+            </select>
+        </div>
+        <button class="botao botao-primario botao-grande" @onclick="GerarAsync" disabled="@_gerando">
+            <Icone Nome="relatorio" Tamanho="18" /> Gerar relatório
+        </button>
+        <p class="dica">Mostra quantos cards foram finalizados no mês e quantos estão em desenvolvimento, em homologação e em espera, com os nomes de cada um.</p>
+    </section>
+
+    @if (_relatorio is null)
+    {
+        <div class="relatorio-vazio">
+            <Icone Nome="relatorio" Tamanho="36" />
+            <p>Escolha o mês e clique em <strong>Gerar relatório</strong>.</p>
+        </div>
+    }
+    else
+    {
+        <div class="relatorio-topo">
+            <h2 class="painel-titulo">Pré-visualização</h2>
+            <span class="espaco"></span>
+            <button class="botao botao-secundario" @onclick="CopiarAsync">
+                <Icone Nome="copiar" Tamanho="18" /> Copiar
+            </button>
+            <button class="botao botao-primario" @onclick="SalvarAsync">
+                <Icone Nome="baixar" Tamanho="18" /> Salvar .txt
+            </button>
+        </div>
+        <pre class="relatorio" tabindex="0" aria-label="Pré-visualização do relatório">@_relatorio.Texto</pre>
+    }
 </div>
 
 @code {
-    private TipoPeriodo _tipo = TipoPeriodo.Semana;
-    private DateOnly _data;
+    private IReadOnlyList<MesDto> _meses = [];
     private RelatorioDto? _relatorio;
+    private bool _gerando;
 
-    private string DescricaoPeriodo
-    {
-        get
-        {
-            var p = Periodo.De(_tipo, _data);
-            return p.Tipo == TipoPeriodo.Dia
-                ? $"Mostrando o dia {Datas.FormatarData(p.Inicio)}."
-                : $"Mostrando de {Datas.FormatarData(p.Inicio)} a {Datas.FormatarData(p.UltimoDia)}.";
-        }
-    }
+    private string Mes { get; set; } = "";
 
     protected override async Task OnInitializedAsync()
     {
-        _data = Clock.HojeLocal();
-        await GerarAsync();
+        var hoje = Clock.HojeLocal();
+        Mes = new MesDto(hoje.Year, hoje.Month).Chave;
+        try { _meses = await RelatorioService.ListarMesesAsync(); }
+        catch (Exception ex) { Aviso.Falha("Não foi possível carregar os meses: " + ex.Message); }
     }
+
+    /// <summary>Trocou o mês: o relatório antigo some até clicar em Gerar de novo.</summary>
+    private void MesMudou() => _relatorio = null;
 
     private async Task GerarAsync()
     {
-        try { _relatorio = await RelatorioService.GerarAsync(_tipo, _data); }
+        if (MesDto.DaChave(Mes) is not { } mes || _gerando)
+            return;
+        _gerando = true;
+        try { _relatorio = await RelatorioService.GerarAsync(mes.Ano, mes.Mes); }
         catch (Exception ex) { Aviso.Falha("Não foi possível gerar o relatório: " + ex.Message); }
+        finally { _gerando = false; }
     }
 
     private async Task CopiarAsync()

@@ -79,14 +79,15 @@ Os testes (xUnit) cobrem:
 
 | Área | Arquivo |
 |---|---|
-| Mover para Finalizados e voltar (FinishedAt e histórico) | `tests/DevFlow.Tests/Domain/CardRegrasTests.cs` |
+| Mover para Finalizados e voltar (FinishedAt e histórico interno) | `tests/DevFlow.Tests/Domain/CardRegrasTests.cs` |
 | Dias na etapa, tempo por etapa, tempo total (com relógio falso) | `tests/DevFlow.Tests/Domain/TempoCalculatorTests.cs` |
 | Intervalos de dia, semana (segunda a domingo) e mês | `tests/DevFlow.Tests/Domain/PeriodoTests.cs` |
-| Texto do relatório (comparado linha a linha) | `tests/DevFlow.Tests/Application/RelatorioBuilderTests.cs` |
-| Números das análises | `tests/DevFlow.Tests/Application/AnaliseCalculatorTests.cs` |
+| Texto do relatório mensal (comparado linha a linha) | `tests/DevFlow.Tests/Application/RelatorioBuilderTests.cs` |
+| Números das análises (finalizados, em andamento, por tipo, últimos 6 meses) | `tests/DevFlow.Tests/Application/AnaliseCalculatorTests.cs` |
 | Busca e lista de meses | `tests/DevFlow.Tests/Application/BuscaEMesesTests.cs` |
-| Serviços + EF Core + SQLite (filtro de finalizados por mês, soft delete, filtro por dono…) | `tests/DevFlow.Tests/Infrastructure/CardServiceTests.cs` |
-| Backup exportar/importar e serviços com banco | `tests/DevFlow.Tests/Infrastructure/BackupEServicosTests.cs` |
+| Serviços + EF Core + SQLite (origem, card atual/pausado, filtro de finalizados por mês, soft delete, filtro por dono…) | `tests/DevFlow.Tests/Infrastructure/CardServiceTests.cs` |
+| Backup exportar/importar (inclusive backups da versão 1) e serviços com banco | `tests/DevFlow.Tests/Infrastructure/BackupEServicosTests.cs` |
+| Banco da versão 1 atualizado sem perder dados (módulos → projetos, chamado → origem) | `tests/DevFlow.Tests/Infrastructure/MigracaoTests.cs` |
 
 ## 4. Publicar e criar o atalho na Área de Trabalho
 
@@ -120,6 +121,10 @@ O app publicado não precisa de internet nem de .NET instalado: tudo vai junto n
 Seus dados ficam onde estão: o banco mora numa pasta separada do app (veja abaixo), o script
 faz uma cópia dele antes de qualquer coisa e as migrations novas são aplicadas sozinhas na próxima abertura.
 
+> **Da primeira versão para esta:** a migration `ProjetosOrigemAtual` renomeia Módulos para **Projetos**
+> (mesmos ids, nada se perde), converte os cards com chamado para **Origem = Chamado** e acrescenta os
+> projetos **Agendador Service** e **Novo Agendador**. Backups `.json` da versão antiga continuam podendo ser importados.
+
 ## 6. Onde fica o banco
 
 O arquivo `devflow.db` fica em `FileSystem.AppDataDirectory`. No Windows (app sem MSIX), isso é:
@@ -142,7 +147,7 @@ não mude esses valores, ou o app passa a procurar o banco em outro lugar.
 
 Na tela **Sobre/Backup**:
 
-- **Exportar backup (.json)**: salva um arquivo com todas as tabelas (cards, módulos, PRs, histórico,
+- **Exportar backup (.json)**: salva um arquivo com todas as tabelas (cards, projetos, PRs, histórico,
   empresas, usuários, inclusive os registros excluídos). Guarde onde quiser (OneDrive, pendrive…).
 - **Importar backup (.json)**: pede confirmação e **substitui** todos os dados atuais pelos do arquivo.
   Antes de importar, o app grava sozinho uma cópia dos dados atuais em `Data\backups\antes-de-importar-*.json`.
@@ -177,23 +182,23 @@ DevFlow.sln                     (DevFlow.Core.slnf = tudo menos o app)
 
 | Tela | O que faz |
 |---|---|
-| **Quadro** | 4 colunas com contador; arrastar e soltar ou setas ◀ ▶; busca (título, descrição, chamado, empresa, módulo ou PR); Finalizados com escolha de mês; **+ Novo card**. Teclado: Tab até o card, **Enter** abre, **Esc** fecha. |
-| **Card** | Título, descrição, observação; etapa, tipo e “teve chamado?” em dropdowns; empresa com busca (digitar um nome novo cria a empresa); módulos com checkboxes e chips; PRs (links `https://` abrem no navegador); tempo em cada etapa e histórico; Salvar (**Ctrl+Enter**), Cancelar, Excluir com confirmação. |
-| **Análises** | Mês escolhido num dropdown; números grandes e barras por módulo, por empresa e por etapa. |
-| **Relatório** | Dia, semana ou mês + data; pré-visualização; **Copiar** e **Salvar .txt** (`devflow-{dia\|semana\|mes}-{data}.txt`). |
+| **Quadro** | 4 colunas com contador e uma **bolinha colorida por etapa** (cinza, azul, roxo, verde) no título da coluna e em cada card. O card mostra tudo: tipo, título, descrição, observação, origem, todos os projetos, PRs (com o título, quando houver; clicar abre no navegador) e os dias na etapa. Em Desenvolvimento, o chip **Atual / Pausado** troca a situação com um clique. Arrastar e soltar ou setas ◀ ▶; busca (título, descrição, observação, chamado, solicitante, empresa, projeto ou PR); Finalizados com escolha de mês; **+ Novo card**. Teclado: Tab até o card, **Enter** abre, **Esc** fecha. |
+| **Card** | Título, etapa e tipo; **Atual / Pausado** (quando está em Desenvolvimento); descrição e observação; **Origem**: Nenhuma, **Email** (empresa + email do solicitante), **Teams** (nome do solicitante) ou **Chamado** (número + empresa). A empresa tem busca, e digitar um nome novo cria a empresa. **Projetos** com checkboxes e chips; PRs com título opcional (links `https://` abrem no navegador); tempo em cada etapa; Salvar (**Ctrl+Enter**), Cancelar, Excluir com confirmação. |
+| **Análises** | Mês escolhido num dropdown. Números grandes: **finalizados no mês** (novos x correções) e **em andamento agora** (espera, desenvolvimento, homologação). Um gráfico de **novos desenvolvimentos** e outro de **correções** por situação, e as colunas dos **últimos 6 meses** (com tabela). |
+| **Relatório** | Escolha o mês e clique em **Gerar relatório**. Mostra quantos foram finalizados no mês e quantos estão em desenvolvimento, em homologação e em espera, e abaixo os nomes dos cards de cada situação (o atual leva “(atual)”). **Copiar** e **Salvar .txt** (`devflow-relatorio-{aaaa-mm}.txt`). |
 | **Sobre/Backup** | Caminho do banco, abrir pasta, exportar e importar backup. |
 
 ## 9. Regras do quadro
 
 - Etapas, nesta ordem: **Em Espera → Em Desenvolvimento → Em Homologação → Finalizados**.
-- Toda mudança de etapa grava uma linha no histórico (a criação grava a etapa inicial).
+- Toda mudança de etapa grava uma linha no histórico (a criação grava a etapa inicial). O histórico não aparece na tela, mas é dele que saem os dias na etapa e o tempo por etapa.
+- **Atual / Pausado**: só em Em Desenvolvimento, e **só um card é o atual** por vez (marcar um pausa os outros). Quem chega em Desenvolvimento vira o atual se não houver outro; senão chega pausado. Ao sair de Desenvolvimento, deixa de ser o atual.
 - Ao entrar em Finalizados, `FinishedAt = agora`; ao sair, `FinishedAt = null`.
 - **Dias na etapa**: dias de calendário (no fuso local) desde a última entrada no histórico: “chegou hoje”, “1 dia aqui”, “N dias aqui”.
 - **Destaque laranja**: 7 dias ou mais na mesma etapa (exceto Finalizados).
 - **Tempo por etapa**: soma dos intervalos do histórico em cada etapa.
 - **Tempo total**: de `CreatedAt` até `FinishedAt` (ou até agora).
-- **Semana**: de segunda a domingo.
-- Nas análises e no relatório, “novos desenvolvimentos”, “correções” e “chamados finalizados” contam os cards **finalizados** no período.
+- Nas análises e no relatório, os **finalizados** são os do mês escolhido; **em espera, em desenvolvimento e em homologação** mostram como está agora.
 - **Excluir** é *soft delete*: o card some das telas, mas continua no banco com `IsDeleted = 1`.
 
 ## 10. Migrations (mudar o banco)
@@ -224,7 +229,7 @@ dotnet ef migrations add NomeDaMudanca -p src/DevFlow.Infrastructure -s src/DevF
 | `ICurrentUserService` fixo no usuário local | `LocalCurrentUserService` |
 | Provedor por configuração (`Database:Provider`) | `appsettings.json`, `DependencyInjection.ConfigurarProvedor` |
 | UI separada dos dados por interfaces | `DevFlow.Application/Services`, `Abstractions` |
-| Módulos e empresas como tabelas (prontas para um admin gerenciar) | `Modulo`, `Empresa` |
+| Projetos e empresas como tabelas (prontas para um admin gerenciar) | `Projeto`, `Empresa` |
 | `IClock` para testes de datas | `DevFlow.Application/Abstractions/IClock.cs` |
 
 ### O que falta, por etapa

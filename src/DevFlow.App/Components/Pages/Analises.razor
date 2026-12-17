@@ -1,5 +1,4 @@
 @page "/analises"
-@using System.Globalization
 @inject IAnaliseService AnaliseService
 @inject IClock Clock
 @inject AvisoService Aviso
@@ -7,6 +6,7 @@
 <div class="pagina">
     <div class="barra-acoes">
         <h1 class="titulo-pagina">Análises</h1>
+        <span class="espaco"></span>
         <label class="rotulo-inline" for="a-mes">Mês</label>
         <select id="a-mes" class="campo campo-mes" @bind="Mes" @bind:after="CarregarAsync">
             @foreach (var mes in _meses)
@@ -19,29 +19,52 @@
     @if (_analise is { } a)
     {
         <div class="numeros">
-            <div class="numero numero-destaque"><strong>@a.Finalizados</strong><span>Finalizados no mês</span></div>
-            <div class="numero"><strong>@a.ChamadosFinalizados</strong><span>Chamados finalizados</span></div>
-            <div class="numero"><strong>@a.NovosDesenvolvimentos</strong><span>Novos desenvolvimentos</span></div>
-            <div class="numero"><strong>@a.Correcoes</strong><span>Correções</span></div>
-            <div class="numero"><strong>@a.CriadosNoMes</strong><span>Cards criados no mês</span></div>
-            <div class="numero"><strong>@Media(a.MediaDiasInicioAoFim)</strong><span>Média de dias do início ao fim</span></div>
+            <div class="numero numero-destaque">
+                <span class="numero-titulo">Finalizados em @Datas.NomeMes(a.Mes).ToLowerInvariant()</span>
+                <strong>@a.Finalizados</strong>
+                <span class="numero-detalhe">
+                    <span class="ponto cor-novos" aria-hidden="true"></span>@Plural(a.FinalizadosNovos, "novo desenvolvimento", "novos desenvolvimentos")
+                    <span class="ponto cor-correcoes" aria-hidden="true"></span>@Plural(a.FinalizadosCorrecoes, "correção", "correções")
+                </span>
+            </div>
+            <div class="numero">
+                <span class="numero-titulo">Em andamento agora</span>
+                <strong>@a.EmAndamento</strong>
+                <span class="numero-detalhe">
+                    @a.EmEspera em espera ·
+                    @a.EmDesenvolvimento em desenvolvimento ·
+                    @a.EmHomologacao em homologação
+                </span>
+            </div>
         </div>
-        <p class="nota">Novos desenvolvimentos e correções contam os cards finalizados no mês.</p>
 
         <div class="graficos">
-            <section class="painel" aria-labelledby="g-modulo">
-                <h2 id="g-modulo" class="painel-titulo">Finalizados por módulo</h2>
-                <Barras Itens="a.FinalizadosPorModulo" Vazio="Nenhum card finalizado neste mês." />
+            <section class="painel" aria-labelledby="g-novos">
+                <header class="painel-topo">
+                    <span class="ponto ponto-grande cor-novos" aria-hidden="true"></span>
+                    <h2 id="g-novos" class="painel-titulo">Novos desenvolvimentos</h2>
+                </header>
+                <Barras Itens="a.Novos" Classe="barras-novos" Descricao="Novos desenvolvimentos por situação"
+                        Unidade="@(("novo desenvolvimento", "novos desenvolvimentos"))" />
             </section>
-            <section class="painel" aria-labelledby="g-empresa">
-                <h2 id="g-empresa" class="painel-titulo">Chamados finalizados por empresa</h2>
-                <Barras Itens="a.ChamadosPorEmpresa" Vazio="Nenhum chamado finalizado neste mês." />
-            </section>
-            <section class="painel" aria-labelledby="g-etapa">
-                <h2 id="g-etapa" class="painel-titulo">Cards em cada etapa agora</h2>
-                <Barras Itens="a.CardsPorEtapa" Vazio="Nenhum card ainda." />
+            <section class="painel" aria-labelledby="g-correcoes">
+                <header class="painel-topo">
+                    <span class="ponto ponto-grande cor-correcoes" aria-hidden="true"></span>
+                    <h2 id="g-correcoes" class="painel-titulo">Correções</h2>
+                </header>
+                <Barras Itens="a.Correcoes" Classe="barras-correcoes" Descricao="Correções por situação"
+                        Unidade="@(("correção", "correções"))" />
             </section>
         </div>
+
+        <section class="painel" aria-labelledby="g-meses">
+            <header class="painel-topo">
+                <h2 id="g-meses" class="painel-titulo">Finalizados nos últimos 6 meses</h2>
+            </header>
+            <ColunasMensais Meses="a.UltimosMeses" />
+        </section>
+
+        <p class="nota">Em espera, em desenvolvimento e em homologação mostram como está agora. Finalizados contam o mês escolhido.</p>
     }
 </div>
 
@@ -68,6 +91,5 @@
         catch (Exception ex) { Aviso.Falha("Não foi possível calcular as análises: " + ex.Message); }
     }
 
-    private static string Media(double? media) =>
-        media is null ? "—" : media.Value.ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',');
+    private static string Plural(int n, string singular, string plural) => $"{n} {(n == 1 ? singular : plural)}";
 }

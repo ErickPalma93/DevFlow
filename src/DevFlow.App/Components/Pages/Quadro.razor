@@ -3,13 +3,14 @@
 @inject IClock Clock
 @inject AvisoService Aviso
 @inject IJSRuntime JS
+@inject IPlataformaService Plataforma
 
 <div class="pagina pagina-quadro">
     <div class="barra-acoes">
         <h1 class="titulo-pagina">Quadro</h1>
         <div class="busca">
             <Icone Nome="busca" Tamanho="18" />
-            <input type="search" class="campo busca-campo" placeholder="Buscar por título, chamado, empresa, módulo ou PR"
+            <input type="search" class="campo busca-campo" placeholder="Buscar por título, chamado, empresa, solicitante, projeto ou PR"
                    aria-label="Buscar cards" @bind="Busca" @bind:event="oninput" @bind:after="CarregarAsync" />
         </div>
         <span class="espaco"></span>
@@ -21,13 +22,13 @@
     <div class="quadro">
         @foreach (var coluna in _quadro.Colunas)
         {
-            <section class="coluna @(_arrastando is not null && _etapaAlvo == coluna.Etapa ? "coluna-alvo" : "")"
+            <section class="coluna @CardItem.ClasseDaEtapa(coluna.Etapa) @(_arrastando is not null && _etapaAlvo == coluna.Etapa ? "coluna-alvo" : "")"
                      aria-labelledby="coluna-@coluna.Etapa"
                      @ondragenter="() => _etapaAlvo = coluna.Etapa"
                      @ondragover:preventDefault="true"
                      @ondrop="() => SoltarAsync(coluna.Etapa)" @ondrop:preventDefault="true">
                 <header class="coluna-topo">
-                    <span class="coluna-icone @(coluna.Etapa == Etapa.Finalizados ? "coluna-icone-fim" : "")"><Icone Nome="@Icone.DaEtapa(coluna.Etapa)" Tamanho="18" /></span>
+                    <span class="bolinha bolinha-coluna" aria-hidden="true"></span>
                     <h2 id="coluna-@coluna.Etapa" class="coluna-nome">@coluna.Nome</h2>
                     <span class="contador" aria-label="@coluna.Cards.Count cards">@coluna.Cards.Count</span>
                 </header>
@@ -50,7 +51,7 @@
                     @foreach (var card in coluna.Cards)
                     {
                         <CardItem @key="card.Id" Card="card" Arrastando="_arrastando == card.Id"
-                                  AoAbrir="AbrirAsync" AoMover="MoverAsync"
+                                  AoAbrir="AbrirAsync" AoMover="MoverAsync" AoAlternarAtual="AlternarAtualAsync" AoAbrirLink="AbrirLinkAsync"
                                   AoArrastar="id => _arrastando = id" AoTerminarArrasto="TerminarArrasto" />
                     }
                 </div>
@@ -107,6 +108,29 @@
         {
             Aviso.Falha("Não foi possível mover o card: " + ex.Message);
         }
+    }
+
+    private async Task AlternarAtualAsync(Guid id)
+    {
+        var card = _quadro.Colunas.SelectMany(c => c.Cards).FirstOrDefault(c => c.Id == id);
+        if (card is null)
+            return;
+        try
+        {
+            await CardService.DefinirAtualAsync(id, !card.Atual);
+            await CarregarAsync();
+            Aviso.Sucesso(card.Atual ? "Card pausado." : "Agora este é o card atual.");
+        }
+        catch (Exception ex)
+        {
+            Aviso.Falha("Não foi possível mudar a situação: " + ex.Message);
+        }
+    }
+
+    private async Task AbrirLinkAsync(string url)
+    {
+        try { await Plataforma.AbrirLinkAsync(url); }
+        catch (Exception ex) { Aviso.Falha("Não foi possível abrir o link: " + ex.Message); }
     }
 
     private async Task SoltarAsync(Etapa etapa)

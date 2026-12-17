@@ -26,7 +26,7 @@ public static class DependencyInjection
         services.AddDbContextFactory<DevFlowDbContext>(o =>
         {
             configurar(o);
-            // Módulos nunca são apagados de verdade; o aviso de filtro em navegação obrigatória não se aplica.
+            // Projetos nunca são apagados de verdade; o aviso de filtro em navegação obrigatória não se aplica.
             o.ConfigureWarnings(w => w.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning));
         });
         services.AddSingleton<ICardRepository, CardRepository>();

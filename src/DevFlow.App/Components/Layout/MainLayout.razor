@@ -1,29 +1,39 @@
 @inherits LayoutComponentBase
 
 <div class="app">
-    <header class="topo">
+    <aside class="lateral">
         <a class="marca" href="" aria-label="DevFlow: ir para o quadro">
-            <Logo Tamanho="32" />
+            <Logo Tamanho="34" />
             <span class="marca-nome">DevFlow</span>
         </a>
         <nav class="menu" aria-label="Menu principal">
-            <NavLink class="menu-item" href="" Match="NavLinkMatch.All">Quadro</NavLink>
-            <NavLink class="menu-item" href="analises">Análises</NavLink>
-            <NavLink class="menu-item" href="relatorio">Relatório</NavLink>
-            <NavLink class="menu-item" href="sobre">Sobre/Backup</NavLink>
+            <NavLink class="menu-item" href="" Match="NavLinkMatch.All" title="Quadro">
+                <Icone Nome="quadro" /><span class="menu-texto">Quadro</span>
+            </NavLink>
+            <NavLink class="menu-item" href="analises" title="Análises">
+                <Icone Nome="analises" /><span class="menu-texto">Análises</span>
+            </NavLink>
+            <NavLink class="menu-item" href="relatorio" title="Relatório">
+                <Icone Nome="relatorio" /><span class="menu-texto">Relatório</span>
+            </NavLink>
+            <NavLink class="menu-item" href="sobre" title="Sobre/Backup">
+                <Icone Nome="banco" /><span class="menu-texto">Sobre/Backup</span>
+            </NavLink>
         </nav>
-    </header>
+    </aside>
 
-    @if (AppStatus.ErroInicializacao is { } erro)
-    {
-        <div class="faixa-erro" role="alert">
-            Não foi possível abrir o banco de dados: @erro
-        </div>
-    }
+    <div class="principal">
+        @if (AppStatus.ErroInicializacao is { } erro)
+        {
+            <div class="faixa-erro" role="alert">
+                Não foi possível abrir o banco de dados: @erro
+            </div>
+        }
 
-    <main class="conteudo">
-        @Body
-    </main>
+        <main class="conteudo">
+            @Body
+        </main>
+    </div>
 
     <Avisos />
 </div>

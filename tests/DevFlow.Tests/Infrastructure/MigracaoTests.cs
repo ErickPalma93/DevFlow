@@ -29,7 +29,8 @@ public class MigracaoTests
         var comChamado = Guid.NewGuid();
         var semChamado = Guid.NewGuid();
         const string Base = "'2026-12-02 12:00:00', '2026-12-02 12:00:00', 0";
-        await db.Database.ExecuteSqlRawAsync($"""
+        // Só ids gerados aqui mesmo entram no SQL.
+        var sql = $"""
             INSERT INTO Users (Id, Name, Email, Role, IsActive, CreatedAt, UpdatedAt, IsDeleted, RowVersion)
                 VALUES ('{dono}', 'Usuário local', 'local@devflow', 'Admin', 1, {Base}, '{G(Guid.NewGuid())}');
             INSERT INTO Modulos (Id, Nome, Ordem, IsActive, CreatedAt, UpdatedAt, IsDeleted, RowVersion)
@@ -42,7 +43,8 @@ public class MigracaoTests
                 VALUES ('{G(semChamado)}', 'Sem chamado', 'EmEspera', 'NovoDesenvolvimento', 0, '{dono}', {Base}, '{G(Guid.NewGuid())}');
             INSERT INTO CardModulos (Id, CardId, ModuloId, CreatedAt, UpdatedAt, IsDeleted, RowVersion)
                 VALUES ('{G(Guid.NewGuid())}', '{G(comChamado)}', '{modulo}', {Base}, '{G(Guid.NewGuid())}');
-            """);
+            """;
+        await db.Database.ExecuteSqlRawAsync(sql);
 
         await migrator.MigrateAsync();
         await SeedData.AplicarAsync(db);

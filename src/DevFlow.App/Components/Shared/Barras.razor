@@ -1,14 +1,14 @@
-@* Barras horizontais simples. *@
+@* Barras horizontais simples, com o valor sempre visível. Passe o mouse para ver a dica. *@
 @if (Itens.Count == 0)
 {
     <p class="vazio">@Vazio</p>
 }
 else
 {
-    <ul class="barras">
+    <ul class="barras @Classe" aria-label="@Descricao">
         @foreach (var item in Itens)
         {
-            <li class="barra-linha">
+            <li class="barra-linha" data-dica="@($"{item.Rotulo}: {item.Valor} {(item.Valor == 1 ? Unidade.Singular : Unidade.Plural)}")">
                 <span class="barra-rotulo" title="@item.Rotulo">@item.Rotulo</span>
                 <span class="barra-trilho" aria-hidden="true"><span class="barra" style="width: @Largura(item.Valor)%"></span></span>
                 <span class="barra-valor">@item.Valor</span>
@@ -21,7 +21,15 @@ else
     [Parameter] public IReadOnlyList<BarraDto> Itens { get; set; } = [];
     [Parameter] public string Vazio { get; set; } = "Nada para mostrar.";
 
+    /// <summary>Classe extra (define a cor das barras).</summary>
+    [Parameter] public string Classe { get; set; } = "";
+
+    [Parameter] public string Descricao { get; set; } = "";
+
+    /// <summary>Palavra usada na dica: ("card", "cards").</summary>
+    [Parameter] public (string Singular, string Plural) Unidade { get; set; } = ("card", "cards");
+
     private int Maximo => Itens.Count == 0 ? 0 : Itens.Max(i => i.Valor);
 
-    private int Largura(int valor) => Maximo == 0 || valor == 0 ? 0 : Math.Max(2, valor * 100 / Maximo);
+    private int Largura(int valor) => Maximo == 0 || valor == 0 ? 0 : Math.Max(3, valor * 100 / Maximo);
 }
